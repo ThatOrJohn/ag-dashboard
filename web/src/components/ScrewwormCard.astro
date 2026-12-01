@@ -29,6 +29,7 @@ const { card, source, asof } = Astro.props;
     {card.recent.length > 0 && (
       <>
         <h3>Recent county detections</h3>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Recent screwworm detections by county">
         <table>
           <caption class="sr-only">Animal cases and wild-fly trap detections on each county’s latest confirmation date</caption>
           <thead><tr><th scope="col">County</th><th scope="col">Confirmed</th><th scope="col" class="n">Animals</th><th scope="col" class="n">Traps</th></tr></thead>
@@ -43,6 +44,7 @@ const { card, source, asof } = Astro.props;
             ))}
           </tbody>
         </table>
+        </div>
       </>
     )}
     <ul class="maps">
