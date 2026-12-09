@@ -61,7 +61,7 @@ saved snapshot with no live ingestion.
 |---|---|
 | Red **health** job | Its summary says which: update job failed, deploy failed, or core data (Drought Monitor / NASS weekly) is stale. |
 | Anything else odd | The update job's summary has **Data sources this run**: every source's status, newest figure and the error in plain words. Annual sources that failed retry on the next run by themselves. |
-| Burn-ban section gone, log says "unknown styles" | TFS changed the KMZ. See [0003](docs/decisions/0003-burn-ban-style-ids.md). |
+| Burn-ban section gone, log says "unexpected fills" | TFS changed the KMZ colors or styles. See [0029](docs/decisions/0029-burn-bans-by-fill-color.md). |
 | NASS "not set" / AMS "not set" in the log | Repo secrets missing. |
 | Red **deploy** job | Settings → Pages source isn't "GitHub Actions", or the `github-pages` environment blocks `main`. |
 | Scheduled runs stopped | GitHub disables schedules after 60 days without activity; the deploy job re-enables the workflow each run, so this means deploys stopped too. Actions → Enable workflow. |

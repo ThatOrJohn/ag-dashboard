@@ -1,6 +1,6 @@
 # 0003: Burn bans read from the TFS KMZ; #PolyStyle02 means "ban"
 
-- **Status:** Accepted
+- **Status:** Superseded by [0029](0029-burn-bans-by-fill-color.md)
 - **Date:** 2026-11-20
 
 ## Context

@@ -106,32 +106,53 @@ def test_usdm_parse_keeps_cumulative_levels():
     assert df["drought:d3"] == 10.72 and df["drought:d1"] == 100.0
 
 
-def _kmz(placemarks):
+_TFS_STYLES = {"#PolyStyle00": "00828282", "#PolyStyle04": "ff0000ff"}  # as in the Dec 2026 KMZ
+
+
+def _kmz(placemarks, styles=_TFS_STYLES):
+    defs = "".join(f'<Style id="{sid.lstrip("#")}"><LineStyle><color>ff000000</color></LineStyle>'
+                   f"<PolyStyle><color>{fill}</color><outline>1</outline></PolyStyle></Style>"
+                   for sid, fill in styles.items())
     kml = "<kml><Document>" + "".join(
-        f"<Placemark><name>{n}</name><styleUrl>{s}</styleUrl></Placemark>" for n, s in placemarks) + "</Document></kml>"
+        f"<Placemark><name>{n}</name><styleUrl>{s}</styleUrl></Placemark>" for n, s in placemarks) + defs + "</Document></kml>"
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
         z.writestr("doc.kml", kml)
     return buf.getvalue()
 
 
-def test_burn_bans_parse_padded_names_and_styles():
-    pms = [(f"{i:03d}       ", "#PolyStyle02" if i == 1 else "#PolyStyle00") for i in range(1, 508, 2)]
-    snap = burnbans.parse(_kmz(pms), "48", "#PolyStyle02", "#PolyStyle00")
+def test_burn_bans_parse_padded_names_and_fills():
+    pms = [(f"{i:03d}       ", "#PolyStyle04" if i == 1 else "#PolyStyle00") for i in range(1, 508, 2)]
+    snap = burnbans.parse(_kmz(pms), "48", "ff0000ff")
     assert len(snap["counties"]) == 254
+    assert snap["counties"]["48001"] is True and snap["counties"]["48003"] is False
+
+
+def test_burn_bans_survive_style_renumbering():
+    # Nov 2026 file: ban was #PolyStyle02. Same fills, different ids, same answer.
+    styles = {"#PolyStyle00": "00828282", "#PolyStyle02": "FF0000FF"}
+    pms = [(f"{i:03d}", "#PolyStyle02" if i == 1 else "#PolyStyle00") for i in range(1, 508, 2)]
+    snap = burnbans.parse(_kmz(pms, styles), "48", "ff0000ff")
     assert snap["counties"]["48001"] is True and snap["counties"]["48003"] is False
 
 
 def test_burn_bans_zero_bans_is_fine():
     pms = [(f"{i:03d}", "#PolyStyle00") for i in range(1, 508, 2)]
-    snap = burnbans.parse(_kmz(pms), "48", "#PolyStyle02", "#PolyStyle00")
+    snap = burnbans.parse(_kmz(pms), "48", "ff0000ff")
     assert not any(snap["counties"].values())
 
 
-def test_burn_bans_unknown_style_fails_loudly():
+def test_burn_bans_unexpected_fill_fails_loudly():
+    styles = {**_TFS_STYLES, "#PolyStyle05": "ff00a5ff"}  # an opaque orange: a new category we don't know
+    pms = [(f"{i:03d}", "#PolyStyle05" if i == 1 else "#PolyStyle00") for i in range(1, 508, 2)]
+    with pytest.raises(ValueError, match="unexpected fills"):
+        burnbans.parse(_kmz(pms, styles), "48", "ff0000ff")
+
+
+def test_burn_bans_undefined_style_fails_loudly():
     pms = [(f"{i:03d}", "#PolyStyle07") for i in range(1, 508, 2)]
-    with pytest.raises(ValueError, match="unknown styles"):
-        burnbans.parse(_kmz(pms), "48", "#PolyStyle02", "#PolyStyle00")
+    with pytest.raises(ValueError, match="no fill defined"):
+        burnbans.parse(_kmz(pms), "48", "ff0000ff")
 
 
 def test_ams_buckets_by_weight_and_head_weights_prices():

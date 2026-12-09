@@ -29,6 +29,8 @@
   fitting one desktop screen ([0025](decisions/0025-stories-fit-one-screen.md)).
 - One-row header on every page and width; Stories index shows flyovers and replays side by side with
   animated band headings ([0028](decisions/0028-one-row-header-stories-columns.md)).
+- Burn bans read by map fill color so TFS renumbering its styles doesn't hide the section
+  ([0029](decisions/0029-burn-bans-by-fill-color.md)).
 - Public repo on GitHub Pages ([0002](decisions/0002-hosting-github-pages.md)), neutral look.
 
 ## Next
