@@ -111,10 +111,10 @@ sources:
     url: https://texasforestservice.tamu.edu/
     kmz: https://tfsfrp.tamu.edu/WILDFIRES/Burn_Ban.kmz
     max_age_days: 2
-    # KML style ids: #PolyStyle02 is filled red (ban), #PolyStyle00 is transparent (no ban). Confirmed
-    # 2026-11-20 against TFS's own BURNBAN.txt list (89 = 89, same counties). See docs/decisions/0003.
-    ban_style: "#PolyStyle02"
-    no_ban_style: "#PolyStyle00"
+    # Read by fill, not style id (TFS renumbers ids): opaque red (KML aabbggrr) is a ban, a transparent fill
+    # (alpha 00) is no ban, anything else fails. Confirmed 2026-12-09 against TFS's BURNBAN.txt
+    # (79 = 79, same counties). See docs/decisions/0029.
+    ban_fill: "ff0000ff"
   screwworm:
     name: USDA APHIS New World Screwworm
     url: https://www.aphis.usda.gov/animals/animal-health/livestock-and-poultry-disease/stop-screwworm/current-status/confirmed

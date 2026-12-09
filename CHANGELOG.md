@@ -3,6 +3,8 @@
 User-visible changes, newest first.
 
 ## Unreleased
+- Burn bans are back. Texas A&M Forest Service renamed a style in its burn-ban map file on Dec. 8, which hid
+  the section; I now read each county's map color, so a renamed style no longer hides it.
 - In the header, "Texas" now stands apart from the districts: it is always bold, with a thin rule between it and
   the district links. The page you are on gets a blue bar under its link, not bold text alone.
 - The site is now called "Ag Dashboard" everywhere: the masthead, browser tabs and share images. Each page
