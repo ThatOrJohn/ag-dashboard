@@ -37,8 +37,15 @@
 - Data view (tables, methods, CSV / Parquet downloads).
 
 ## Later / maybe
-- More stories: crop yields by county (NASS county estimates since 2015), satellite crop mix change (CDL
-  2022–2025), the Brazos basin reservoirs.
+- More stories: satellite crop mix change (CDL 2022–2025), the Brazos basin reservoirs.
+- Planted vs. harvested story (NASS county estimates since 2015, template story per 0026): per crop and
+  district, show planted acres, harvested acres and yield. Mark the years where many planted acres went
+  unharvested, because yield alone hides failed years in dryland cotton. Use small multiples by district,
+  plus a county map for one chosen year with unpublished counties hatched as "not published". Label district
+  totals as my own lower bound with a published-county count. Needs `harvested_acres` in `COUNTY_SERIES`.
+  **First, check coverage with the key:** count the Texas counties publishing cotton, corn, sorghum and wheat
+  each year, overall and in the five featured districts. If only a handful per district are published, drop
+  the county map.
 - National context on the US map (drought, where Texas ranks per commodity).
 - Weekly digest (RSS / social) like ms-sound-check.
 - More districts' auctions if AMS adds Blacklands or East Texas markets. Hay prices (Texas Direct Hay 2707).
