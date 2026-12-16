@@ -1,0 +1,87 @@
+---
+interface Props {
+  title: string;
+  steps: [string, string][];
+}
+const { title, steps } = Astro.props;
+---
+<figure class="demo" aria-label={title}>
+  <div class="scene" aria-hidden="true"><slot /></div>
+  <figcaption>
+    <div class="bar">
+      <strong class="eyebrow">{title}</strong>
+      <button class="replay" hidden type="button">↻ Replay</button>
+    </div>
+    <ol>
+      {steps.map(([name, detail]) => (
+        <li><button type="button" disabled><strong>{name}</strong> {detail}</button></li>
+      ))}
+    </ol>
+  </figcaption>
+</figure>
+
+<script>
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  for (const demo of document.querySelectorAll<HTMLElement>(".demo")) {
+    const steps = [...demo.querySelectorAll<HTMLButtonElement>("li button")];
+    const replay = demo.querySelector<HTMLButtonElement>(".replay")!;
+    let timer: number;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) show(0, true);
+    }, { threshold: .45 });
+
+    function show(index: number, playing = false) {
+      observer.disconnect();
+      clearTimeout(timer);
+      demo.dataset.step = String(index);
+      steps.forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
+      if (playing && index < steps.length - 1) {
+        timer = window.setTimeout(() => show(index + 1, true), 1900);
+      }
+    }
+
+    steps.forEach((button, i) => {
+      button.disabled = false;
+      button.onclick = () => show(i);
+    });
+    replay.onclick = () => show(0, true);
+    replay.hidden = motion.matches;
+    if (!motion.matches) observer.observe(demo);
+    motion.addEventListener("change", () => {
+      replay.hidden = motion.matches;
+      if (motion.matches) show(steps.length - 1);
+    });
+  }
+</script>
+
+<style>
+  .demo {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    margin: 1.2rem 0;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .scene { background: var(--paper-2); align-self: stretch; display: grid; align-items: center; }
+  .scene :global(svg) { display: block; width: 100%; max-height: 22rem; }
+  figcaption { padding: clamp(.75rem, 2vw, 1.5rem); }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 44px; }
+  .eyebrow { margin: 0; }
+  ol { list-style: none; padding: 0; margin: 0; }
+  button {
+    font: inherit; text-align: left; color: var(--ink-2); background: transparent;
+    border: 0; border-radius: 5px; min-height: 44px; padding: .5rem; cursor: pointer;
+  }
+  .replay { white-space: nowrap; color: var(--accent-ink); }
+  li button { width: 100%; border-left: 3px solid transparent; }
+  button:disabled { cursor: default; }
+  button:enabled:hover { background: var(--paper-2); }
+  button[aria-pressed=true] { background: var(--accent-tint); border-color: var(--accent); }
+  strong { color: var(--ink); }
+  @media (max-width: 760px) {
+    .demo { grid-template-columns: 1fr; }
+    .scene :global(svg) { max-height: 17rem; }
+  }
+</style>

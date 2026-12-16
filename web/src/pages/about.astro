@@ -1,7 +1,9 @@
 ---
+import GuideMap from "../components/GuideMap.astro";
+import GuideForecast from "../components/GuideForecast.astro";
 import Base from "../layouts/Base.astro";
 import { loadLatest } from "../lib/data";
-import { day, listAnd } from "../lib/format";
+import { day, href, listAnd } from "../lib/format";
 import { AUTHOR, REPO_URL } from "../lib/site";
 
 const L = loadLatest();
@@ -14,6 +16,10 @@ const homes = L.districts.filter((d) => d.home).map((d) => d.name);
     and forecasts I make from public data.</p>
 
   <p class="notice"><strong>{L.nass_notice}</strong></p>
+
+  <GuideMap counties={L.counties} />
+  <p>Explore <a href={href("")}>Texas</a>, the <a href={href("district/blacklands/")}>Blacklands district</a>
+    or the <a href={href("county/48027/")}>Bell County report</a>.</p>
 
   <h2>How to read the figures</h2>
   <ul>
@@ -33,6 +39,7 @@ const homes = L.districts.filter((d) => d.home).map((d) => d.name);
     changes. The model looks at the time of year, how much of the crop USDA says is already harvested,
     and how fast harvest moved in the previous week. If that previous report is missing, I use the
     typical weekly gain for that time of year.</p>
+  <GuideForecast />
   <p>I use the errors from testing the model on earlier seasons to set the estimated range. On the cotton card,
     <strong>Texas cotton forecast accuracy</strong> shows how far my forecasts missed on average,
     how often the USDA result fell in the estimated range, and how the forecasts compare with using

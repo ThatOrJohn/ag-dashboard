@@ -1,0 +1,53 @@
+---
+import GuideDemo from "./GuideDemo.astro";
+---
+<GuideDemo title="Example only · Texas cotton" steps={[
+  ["Reported progress", "Harvest rose from 34% to 42% last week, a gain of 8 percentage points."],
+  ["Next week’s outlook", "The forecast is 50% harvested. The shaded range runs from 45% to 55%."],
+  ["USDA result", "At 53%, the result lands inside the range. The forecast was 3 percentage points too low."],
+]}>
+  <svg viewBox="0 0 480 300">
+    <text x="22" y="32" font-weight="600">Share harvested</text>
+    {[20,30,40,50,60].map(p => (
+      <g transform={`translate(0 ${330 - p*4.5})`}>
+        <text x="56" y="6" text-anchor="end">{p}%</text>
+        <path d="M68 0H457" stroke="var(--rule)" />
+      </g>
+    ))}
+    <g text-anchor="middle">
+      <text x="78" y="273">Week 1</text>
+      <text x="294" y="273">Week 4</text>
+      <text x="366" y="273">Week 5</text>
+    </g>
+    <path class="history" pathLength="1" d="M78 231L150 204L222 177L294 141" />
+    <circle cx="294" cy="141" r="6" />
+    <text x="277" y="124" text-anchor="middle">42%</text>
+    <g class="outlook">
+      <path d="M294 141L366 82.5V127.5Z" fill="var(--accent)" opacity=".24" />
+      <path d="M294 141L366 105" fill="none" stroke="var(--accent)" stroke-width="3" stroke-dasharray="6 4" />
+      <path d="M359 82.5h14m-7 0v45m-7 0h14" stroke="var(--accent)" stroke-width="2"/>
+      <path d="M366 98l7 7-7 7-7-7Z" fill="var(--accent)" />
+      <text x="382" y="119" fill="var(--accent-ink)">50%</text>
+    </g>
+    <g class="result">
+      <circle cx="366" cy="91.5" r="6" stroke="var(--paper)" stroke-width="2" />
+      <text x="380" y="90" fill="var(--green-ink)" font-weight="bold">53%</text>
+    </g>
+  </svg>
+</GuideDemo>
+
+<style>
+  svg { font: 18px var(--font-sans); fill: var(--ink-2); }
+  circle { fill: var(--green); }
+  .history { fill: none; stroke: var(--green); stroke-width: 4; }
+  :global([data-step="0"]) .outlook, :global([data-step="0"]) .result,
+  :global([data-step="1"]) .result { opacity: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    :global([data-step="0"]) .history { stroke-dasharray: 1; animation: draw 1.2s ease-out; }
+    :global([data-step="1"]) .outlook { animation: unfold .9s ease-out; }
+    :global([data-step="2"]) .result { animation: land .55s ease-out; }
+  }
+  @keyframes draw { from { stroke-dashoffset: 1; } }
+  @keyframes unfold { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+  @keyframes land { from { opacity: 0; transform: translateY(-15px); } }
+</style>

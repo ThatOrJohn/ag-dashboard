@@ -1,0 +1,52 @@
+---
+import { countyPaths } from "../lib/geo";
+import type { Latest } from "../lib/types";
+import GuideDemo from "./GuideDemo.astro";
+
+interface Props { counties: Latest["counties"] }
+const { counties } = Astro.props;
+const district = (id: string) => counties[id]?.district;
+const { shapes, borders } = countyPaths("48", null, 480, 300, id => district(id) ?? "");
+const blacklands = shapes.filter(s => district(s.fips) === "blacklands");
+const bell = shapes.find(s => s.fips === "48027")!;
+
+// Center the selected bounds with room for the surrounding counties.
+function frame(area: typeof shapes, padding: number) {
+  const left = Math.min(...area.map(s => s.bounds[0][0]));
+  const top = Math.min(...area.map(s => s.bounds[0][1]));
+  const right = Math.max(...area.map(s => s.bounds[1][0]));
+  const bottom = Math.max(...area.map(s => s.bounds[1][1]));
+  const scale = Math.min(480 / (right - left), 300 / (bottom - top)) / padding;
+  return `translate(${240 - scale * (left + right) / 2}px, ${150 - scale * (top + bottom) / 2}px) scale(${scale})`;
+}
+---
+<GuideDemo title="From Texas to Bell County" steps={[
+  ["Texas", "USDA reports cotton harvest progress for the whole state."],
+  ["Blacklands", "The blue district combines several counties. Larger counties count more in its drought figures."],
+  ["Bell County", "The county report shows local rainfall and the share of land in each drought category."],
+]}>
+  <svg viewBox="0 0 480 300" style={`--district: ${frame(blacklands, 1.2)}; --county: ${frame([bell], 2)}`}>
+    <g class="camera">
+      {shapes.map(({ fips, d }) => <path d={d} class:list={{ district: district(fips) === "blacklands", bell: fips === bell.fips }} />)}
+      <path class="borders" d={borders} />
+      <text x={bell.cx} y={bell.cy} text-anchor="middle" dominant-baseline="central">Bell</text>
+    </g>
+  </svg>
+</GuideDemo>
+
+<style>
+  svg { overflow: hidden; }
+  path { fill: var(--paper); stroke: var(--rule); stroke-width: .8; vector-effect: non-scaling-stroke; }
+  .district { fill: var(--accent); stroke: var(--paper); }
+  .bell { fill: var(--amber-tint); stroke: var(--ink); stroke-width: 2; }
+  .borders { fill: none; stroke: var(--ink-2); stroke-width: 1.2; }
+  .camera { transform: translate(14.4px, 9px) scale(.94); }
+  text { opacity: 0; font: bold 1.6px var(--font-sans); fill: var(--amber-ink); }
+  :global([data-step="1"]) .camera { transform: var(--district); }
+  :global([data-step="2"]) .camera { transform: var(--county); }
+  :global([data-step="2"]) text { opacity: 1; }
+  @media (prefers-reduced-motion: no-preference) {
+    .camera { transition: transform 1s cubic-bezier(.45,0,.2,1); }
+    :global([data-step="2"]) text { transition: opacity .25s .8s; }
+  }
+</style>
