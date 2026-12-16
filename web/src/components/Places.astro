@@ -36,6 +36,11 @@ const entries = Object.entries(counties).sort(([,a],[,b]) => a.name.localeCompar
   input.oninput = input.onclick = filter;
   input.onfocus = () => { if(input.value) filter(); };
   const box = input.parentElement!;
+  // Safari blurs the input before a clicked link gets its click. Keep focus
+  // inside the picker through mousedown so focusout doesn't hide the link.
+  results.addEventListener('mousedown', e => {
+    if (e.button === 0 && e.target instanceof HTMLAnchorElement) e.preventDefault();
+  });
   box.addEventListener('focusout', e => {
     if (!box.contains(e.relatedTarget as Node)) results.hidden = true;
   });

@@ -600,6 +600,13 @@ test("county cards show their satellite figures when available", async ({ page }
   }
 });
 
+test("county search switches counties by clicking a result", async ({ page }) => {
+  await page.goto("county/48027/");
+  await page.getByRole("searchbox").fill("Trav");
+  await page.locator("#results").getByRole("link", { name: "Travis County" }).click();
+  await expect(page.locator("h1")).toHaveText("Travis County");
+});
+
 test("county search, save and remove on this device", async ({page})=>{
   await page.goto("");
   const search=page.getByRole("searchbox");
