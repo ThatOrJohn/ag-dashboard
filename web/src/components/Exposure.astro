@@ -1,0 +1,52 @@
+---
+import { loadLatest } from "../lib/data";
+import { day, num } from "../lib/format";
+import type { CountyAnnual } from "../lib/types";
+interface Props { annual: Record<string, CountyAnnual | undefined> }
+const { annual } = Astro.props;
+const { counties, sources } = loadLatest();
+const measures = ["cattle", "cotton", "corn", "sorghum", "wheat"] as const;
+const rows = measures.flatMap(key => {
+  const estimates = Object.entries(annual).flatMap(([id, card]) => {
+    const estimate = card?.estimates?.[key];
+    if (!estimate) return [];
+    const value = "head" in estimate ? estimate.head : estimate.planted_acres;
+    if (value == null) return [];
+    return [{ value, year: estimate.year, drought: counties[id]?.drought?.d1 }];
+  });
+  const year = Math.max(...estimates.map(e => e.year));
+  const known = estimates.filter(e => e.year === year && e.drought != null);
+  const exposed = known.filter(e => e.drought! >= 50);
+  const sum = (entries: typeof known) => entries.reduce((total, e) => total + e.value, 0);
+  if (!sum(known)) return [];
+  return [{
+    name: key === "cattle" ? "Cattle inventory" : key[0].toUpperCase() + key.slice(1) + " planted",
+    unit: key === "cattle" ? "head" : "acres",
+    year, count: exposed.length, coverage: known.length, total: sum(known), value: sum(exposed),
+  }];
+});
+---
+{rows.length > 0 && !sources.usdm.stale && !sources.nass_county.stale && (
+  <section>
+    <h2>Farms in drought areas</h2>
+    <p class="lede">How much agricultural activity is in counties where at least half the land is in drought?</p>
+    <div class="exposure">
+      {rows.map(r => (
+        <div>
+          <b>{r.name} · {r.year}</b>
+          <p>{num(r.value)} of {num(r.total)} {r.unit}</p>
+          <div aria-hidden="true"><i style={{width:100*r.value/r.total+"%"}}/></div>
+          <small>{r.count} of {r.coverage} reporting counties</small>
+        </div>
+      ))}
+    </div>
+    <p class="asof">USDA NASS county estimates · U.S. Drought Monitor, {day(sources.usdm.as_of)}. Counts include the entire inventory or planted area of each qualifying county. They cannot locate individual herds or fields within drought boundaries. Totals exclude counties missing either figure.</p>
+  </section>
+)}
+<style>
+  .exposure { display:grid; gap:1rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); }
+  p { margin-bottom:.6rem; }
+  .exposure div div { background:var(--paper-3); }
+  i { display:block; background:var(--orange); height:.5rem; }
+  small { color:var(--ink-2); }
+</style>

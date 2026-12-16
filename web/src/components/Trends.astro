@@ -1,0 +1,40 @@
+---
+import {loadLatest,loadStoryData} from "../lib/data";
+import {day,pct,usd,moneyChange,change} from "../lib/format";
+const {texas:tx,markets,sources:s,asof}=loadLatest();
+const history=loadStoryData();
+const sale=markets.find(m=>m.scope==="statewide" && !m.stale);
+const price=sale?.series?.find(row=>row.id==="steers:500");
+const storage=tx.water?.find(w=>w.kind==="reservoir");
+const d=tx.drought;
+const rows=[
+  d && !s.usdm.stale && {name:"Land in drought",value:pct(d.now.d1),note:d.week_ago?change(d.now.d1,d.week_ago.d1)+" this week":"D1 or worse",source:"USDM · "+day(d.map_date,asof),url:"#drought-h", color:"var(--orange)",values:history.drought?.weeks.slice(-16).map(w=>w.state?.d1),period:"weekly"},
+  sale && price?.price_cwt!=null && {name:"Feeder steers · 500–599 lb",value:usd(price.price_cwt),note:"Per cwt "+moneyChange(price.price_cwt,price.prev),source:"USDA AMS · "+day(sale.report_date,asof),url:"#cattle-h",color:"var(--green)",values:history.cattle?.weeks.slice(-16).map(w=>w.s500),period:"sales"},
+  storage && {name:"Reservoir storage",value:storage.value+"%",note:storage.year_ago?storage.year_ago.value+"% a year ago":"Conservation storage",source:"TWDB · "+day(storage.date,asof),url:"#water",color:"var(--accent)",values:history.reservoirs?.months.slice(-16).map(m=>m.pct),period:"monthly"},
+];
+---
+<div class="trends">
+  {rows.map(row=>{
+    if(!row) return null;
+    const v=row.values?.filter((n):n is number=>n!=null)??[];
+    const lo=Math.min(...v),range=Math.max(...v)-lo;
+    const points=v.map((n,i)=>[100*i/(v.length-1),range?37-34*(n-lo)/range:20].join(',')).join(' ');
+    return <a href={row.url} style={{'--line':row.color}}>
+      <span>{row.name}</span><strong>{row.value}</strong>
+      {v.length>1 && v.length===row.values?.length && <svg viewBox="0 0 100 40" role="img" aria-label={row.name+', '+v.length+' '+row.period+' values: '+v.join(', ')}>
+        <polygon points={'0,40 '+points+' 100,40'} fill="var(--line)" opacity=".12"/>
+        <polyline points={points} fill="none" stroke="var(--line)" stroke-width="2" stroke-linejoin="round"/>
+      </svg>}
+      <span>{row.note}</span><small>{row.source}</small>
+    </a>;
+  })}
+</div>
+<style>
+  .trends { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); margin-top:1.8rem; border-block:1px solid var(--rule); }
+  a { display:grid; grid-template-columns:1fr auto; padding:1rem; text-decoration:none; color:var(--ink); }
+  a:hover { background:var(--paper-2); }
+  span:first-child { grid-column:1/-1; font-weight:600; }
+  strong { font:500 2.1rem/1.6 var(--font-serif); }
+  svg { width:6rem; align-self:center; }
+  small { color:var(--ink-3); text-align:right; align-self:center; }
+</style>

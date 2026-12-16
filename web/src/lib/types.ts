@@ -84,6 +84,7 @@ export interface CountyCard {
   name: string;
   district: string;
   drought?: DroughtLevels;
+  drought_week_ago?: DroughtLevels;
   drought_year_ago?: DroughtLevels;
   burn_ban?: boolean;
   through?: string;

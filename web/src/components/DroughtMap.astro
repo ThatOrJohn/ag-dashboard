@@ -4,9 +4,13 @@
 // the same facts for screen readers and small screens.
 import type { CountyCard } from "../lib/types";
 import { category, categoryName } from "../lib/format";
+import { loadStoryData } from "../lib/data";
 import { countyPaths, placeLabels } from "../lib/geo";
 
+import type { mapLayers } from "../lib/layers";
 interface Props {
+  layers?: ReturnType<typeof mapLayers>;
+  sourceDate?: string;
   counties: Record<string, CountyCard>;
   keep?: string[] | null;               // FIPS to draw; all counties in the state when omitted
   link: (fips: string) => string | null;
@@ -32,10 +36,24 @@ const fitD = countyNames ? placeLabels(named, 12) : new Map();
 const fitP = countyNames ? placeLabels(named, 17) : new Map();
 const id = `m-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 24)}`;
 const hasDrought = showDrought && shapes.some((s) => counties[s.fips]?.drought);
+const historyData = Astro.props.layers && hasDrought ? loadStoryData().drought : null;
 const hasMissing = hasDrought && shapes.some((s) => !counties[s.fips]?.drought);
 ---
 <section class="county-map" aria-labelledby="county-map-h">
 <h2 id="county-map-h">{hasDrought ? "County drought map" : "County map"}</h2>
+{Astro.props.layers && <div class="layers" hidden data-layers={JSON.stringify(Astro.props.layers)}>
+  <label>Layer <select aria-label="Map layer">
+    <option value="drought">Drought</option>
+    {Astro.props.layers.map(l=><option value={l.id}>{l.name}</option>)}
+  </select></label>
+  {historyData?.counties && historyData.weeks.length>1 && <button type="button" id="replay" aria-expanded="false" aria-controls="timeline">History</button>}
+  <button type="button" id="expand" aria-pressed="false">Expand</button>
+</div>}
+{historyData?.counties && <div id="timeline" hidden data-history={JSON.stringify({counties:historyData.counties,weeks:historyData.weeks.map(({date,map})=>({date,map}))})}>
+  <button type="button">Play</button>
+  <input aria-label="Weekly drought map" type="range" min="0" max={historyData.weeks.length-1} value={historyData.weeks.length-1}/>
+  <output></output>
+</div>}
 <p class="map-guide muted">Select a county for its details.</p>
 <svg class="map" viewBox={`0 0 ${width} ${height}`} role="group" aria-label={hasDrought ? `${title} by drought category` : title}>
   <defs>
@@ -61,7 +79,7 @@ const hasMissing = hasDrought && shapes.some((s) => !counties[s.fips]?.drought);
         {cat >= 3 && <path class="hatch" d={s.d} fill={`url(#${id}-h${cat})`} />}
       </>
     );
-    return url ? <a href={url} aria-label={t}>{body}</a> : <g>{body}</g>;
+    return url ? <a href={url} aria-label={t} data-fips={s.fips} data-name={name}>{body}</a> : <g>{body}</g>;
   })}
   <path class="borders" d={borders} />
   {countyNames && (
@@ -78,19 +96,42 @@ const hasMissing = hasDrought && shapes.some((s) => !counties[s.fips]?.drought);
       : <text class="label" x={l.x} y={l.y} text-anchor="middle">{l.text}</text>;
   })}
 </svg>
+<div class="original-key">
 {hasDrought ? (
   <>
     <ul class="dlegend" aria-label="Map key">
       <li><span class="sw f-none" aria-hidden="true" />No drought</li>
       {["D0", "D1", "D2", "D3 (hatched)", "D4 (cross-hatched)"].map((n, i) => <li><span class={`sw f-d${i}`} aria-hidden="true" />{n}</li>)}
-      {hasMissing && <li><span class="sw f-unavailable" aria-hidden="true" />No data</li>}
+      <li class="missing" hidden={!hasMissing}><span class="sw f-unavailable" aria-hidden="true" />No data</li>
     </ul>
     <p class="asof">Each county shows the most severe category covering at least half of it.{!keep && " Thick lines mark district borders."}</p>
   </>
 ) : <p class="asof">Drought data is currently unavailable.</p>}
+{hasDrought && Astro.props.sourceDate && <p class="asof">U.S. Drought Monitor · {Astro.props.sourceDate}</p>}
+</div>
+<div class="layer-key" hidden><ul class="dlegend" aria-label="Map key"></ul><p class="asof"></p></div>
 </section>
+<script>
+  import "../lib/map-controls";
+</script>
 
 <style>
+  .county-map:has(.layers) { background:linear-gradient(150deg,var(--paper-2),var(--paper) 67%); }
+  .county-map:has(.layers) h2 { font-size:1.4rem; }
+  #timeline:not([hidden]) { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; margin:.5rem 0; }
+  #timeline input { min-width:4rem; flex:1; }
+  #timeline output { font-size:.85rem; }
+  .layers:not([hidden]) { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.3rem; margin:.4rem 0; }
+  select,button { background:var(--paper); color:var(--ink); font:inherit; border:1px solid var(--rule); padding:.45rem; border-radius:6px; cursor:pointer; }
+  .dlegend .missing[hidden] { display:none; }
+  .map .hatch { pointer-events:none; }
+  .thematic .hatch { display:none; }
+  .expanded { position:fixed; inset:0; z-index:10; background:var(--paper); overflow:auto; }
+  :global(body.map-open) { overflow:hidden; }
+  .expanded .map { width:min(100%, 78svh); }
+  @media(min-width:801px) { .county-map:has(.layers) .map { width:min(100%,clamp(16rem,100svh - 22rem,35rem)); } .county-map.expanded:has(.layers) .map { width:min(100%,75svh); } }
+  @media(max-width:400px) { .layers { font-size:.88rem; } }
+
   .county-map {
     min-width: 0;
     padding: clamp(.75rem, 2vw, 1.35rem);

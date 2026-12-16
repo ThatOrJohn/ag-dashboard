@@ -13,7 +13,7 @@ const DISTRICTS = loadLatest().districts.map((d) => `district/${d.slug}/`);
 const stories = buildStories();
 const STORY_PAGES = stories.map(({ path }) => `stories/${path}/`);
 const stateStory = (id: string) => stories.find(({ slug, area }) => slug === id && area.level === "state" && area.id === REGION)!;
-const PAGES = ["", ...DISTRICTS, "stories/", ...STORY_PAGES, "about/", "for/corn-sorghum/", "for/cotton/", "for/wheat/", "for/cattle-hay/", "for/land-water/"];
+const PAGES = ["", "county/48027/", ...DISTRICTS, "stories/", ...STORY_PAGES, "about/", "for/corn-sorghum/", "for/cotton/", "for/wheat/", "for/cattle-hay/", "for/land-water/"];
 
 for (const p of PAGES) {
   test.describe(`/${p}`, () => {
@@ -73,11 +73,12 @@ test("the Texas screwworm card warns and expires on an open page", async ({ page
 
 test("Texas map links a featured-district county to its card", async ({ page }) => {
   await page.goto("");
-  const link = page.locator('svg.map a[href*="district/blacklands/#c-48491"]');
+  const link = page.locator('svg.map a[href*="county/48491/"]');
   await expect(link).toHaveCount(1);
   await link.click();
-  await expect(page).toHaveURL(/district\/blacklands\/#c-48491$/);
-  await expect(page.locator("#c-48491")).toContainText("Williamson");
+  await expect(page).toHaveURL(/county\/48491\/$/);
+  await expect(page.locator("h1")).toHaveText("Williamson County");
+  await page.getByRole("link", {name: /Compare counties in Blacklands/}).click();
   await expect(page.locator("#c-48491")).toHaveAttribute("open", "");   // the map click opens the card
   await expect(page.locator("#c-48491")).toContainText("Rain, 7 days to");
 });
@@ -344,9 +345,11 @@ test("every district has a page, and the Texas map links counties outside the fe
   expect(DISTRICTS).toHaveLength(15);
   await page.goto("");
   // Lubbock County, Southern High Plains: not a featured district.
-  const link = page.locator('svg.map a[href*="district/southern-high-plains/#c-48303"]');
+  const link = page.locator('svg.map a[href*="county/48303/"]');
   await expect(link).toHaveCount(1);
   await link.click();
+  await expect(page.locator("h1")).toHaveText("Lubbock County");
+  await page.getByRole("link", {name: /Compare counties in Southern High Plains/}).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Southern High Plains");
   await expect(page.locator(".eyebrow").first()).not.toContainText("featured district");
   await expect(page.locator("#c-48303")).toHaveAttribute("open", "");
@@ -367,13 +370,13 @@ test("district section links follow the sections present on each district page",
   await expect(page.getByRole("heading", { name: "Counties", exact: true })).toBeInViewport();
 });
 
-test("on wide screens the header lists featured districts and a menu of the rest", async ({ page }) => {
+test("the header links to topics and lists all districts in the menu", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("");
-  await expect(page.locator(".nav .nav-district")).toHaveCount(5);
+  await expect(page.locator(".nav .topic")).toHaveCount(5);
   await page.locator(".nav-menu summary").click();
   const menu = page.locator(".nav-menu-list");
-  await expect(menu.getByRole("link", { name: "Blacklands" })).toBeHidden();
+  await expect(menu.getByRole("link", { name: "Blacklands" })).toBeVisible();
   // A click outside the menu or Escape closes it; Escape returns focus to the toggle.
   await page.getByRole("heading", { level: 1 }).click();
   await expect(menu).toBeHidden();
@@ -471,7 +474,7 @@ test("the header is one row on every page and screen width", async ({ page }) =>
 test("on narrow screens the districts fold into a menu that works", async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 800 });
   await page.goto("");
-  await expect(page.locator(".nav .nav-district").first()).toBeHidden();
+  await expect(page.locator(".nav .topic").first()).toBeHidden();
   await page.locator(".nav-menu summary").click();
   await page.locator(".nav-menu-list").getByRole("link", { name: "East Texas South" }).click();
   await expect(page).toHaveURL(/district\/east-texas-south\/$/);
@@ -595,4 +598,75 @@ test("county cards show their satellite figures when available", async ({ page }
     await expect(table.getByRole("rowheader", { name: "Litter" })).toBeVisible();
     await expect(card.getByRole("link", { name: "Rangeland Analysis Platform, USDA ARS" })).toBeVisible();
   }
+});
+
+test("county search, save and remove on this device", async ({page})=>{
+  await page.goto("");
+  const search=page.getByRole("searchbox");
+  await search.fill("Bell");
+  await search.press("Enter");
+  await expect(page.locator("h1")).toHaveText("Bell County");
+  await page.getByRole("button",{name:/Save county/}).click();
+  await page.goto("");
+  await page.locator("#favorites a").click();
+  await page.getByRole("button",{name:/Remove/}).click();
+  await page.reload();
+  await expect(page.locator("#favorites a")).toHaveCount(0);
+  await expect(page.getByRole("button",{name:/Save county/})).toBeVisible();
+});
+
+test("map layers survive reload and expand with keyboard dismissal",async({page})=>{
+  await page.goto("");
+  const select=page.getByLabel("Map layer");
+  const link=page.locator('svg.map a[data-fips="48027"]');
+  const original=await link.getAttribute("aria-label");
+  for(const id of await select.locator("option").evaluateAll(opts=>opts.slice(1).map(o=>(o as HTMLOptionElement).value))){
+    await select.selectOption(id);
+    await expect(page).toHaveURL(new RegExp("layer="+id));
+    await page.reload();
+    await expect(select).toHaveValue(id);
+    await expect(link).toHaveAttribute("aria-label",/^Bell County: /);
+    await expect(page.locator(".layer-key")).toBeVisible();
+  }
+  await select.selectOption("drought");
+  await expect(link).toHaveAttribute("aria-label",original!);
+  await page.getByRole("button",{name:"Expand",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Close",exact:true})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button",{name:"Expand",exact:true})).toBeVisible();
+});
+
+test("district sorting and gross calf value",async({page})=>{
+  await page.goto("");
+  const sort=page.locator(".district-table thead button").first();
+  await sort.click();
+  await expect(page.locator(".district-table tbody a").first()).toHaveText("Upper Coast");
+  const card=page.locator("#calves");
+  if(!await card.count()) return;
+  await card.locator("summary").click();
+  const price=Number(await card.locator("select").inputValue());
+  const weight=Number(await card.getByLabel(/Average weight/).inputValue());
+  await card.getByLabel("Head").fill("2");
+  await expect(card.locator("output")).toContainText((2*weight*price/100).toLocaleString("en-US",{style:"currency",currency:"USD"}));
+  await card.getByLabel(/Average weight/).fill("900");
+  await expect(card.locator("output")).toContainText("Enter whole head");
+});
+
+test("the drought archive restores a dated map, then returns to current conditions", async ({page}) => {
+  await page.goto("");
+  const history = page.getByRole("button", {name:"History",exact:true});
+  test.skip(!await history.count(), "No historical maps in this snapshot");
+  const map = page.locator("svg.map");
+  const current = await map.locator("a").evaluateAll(nodes => nodes.map(n => n.getAttribute("aria-label")));
+  await history.click();
+  const slider = page.getByRole("slider", {name:"Weekly drought map"});
+  await slider.press("Home");
+  await expect(page).toHaveURL(/week=\d{4}-\d{2}-\d{2}/);
+  await page.reload();
+  await expect(slider).toHaveValue("0");
+  await page.getByRole("button", {name:"Play",exact:true}).click();
+  await expect(slider).not.toHaveValue("0");
+  await history.click();
+  await expect(slider).toBeHidden();
+  expect(await map.locator("a").evaluateAll(nodes => nodes.map(n => n.getAttribute("aria-label")))).toEqual(current);
 });

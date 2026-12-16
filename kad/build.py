@@ -550,14 +550,17 @@ def build(region: Region, asof: date | None = None, failures: list[str] | None =
     counties = {}
     now_rows = w[w["date"] == map_date].set_index("geo") if drought_ok else None
     normal_year = nm.annual_rain_inches() if nm is not None else {}
-    year_rows = None
+    year_rows = week_rows = None
     if drought_ok:
+        week_rows = w[w["date"] == map_date - pd.Timedelta(days=7)].set_index("geo")
         y = _near(w, map_date - pd.Timedelta(days=364), 3)
         year_rows = y[y["date"] == y["date"].max()].set_index("geo") if not y.empty else None
     for c in region.counties:
         card: dict = {"name": c.name, "district": c.district}
         if drought_ok and c.fips in now_rows.index:
             card["drought"] = {lvl: _r(now_rows.at[c.fips, lvl]) for lvl in DROUGHT}
+            if c.fips in week_rows.index:
+                card["drought_week_ago"] = {lvl: _r(week_rows.at[c.fips, lvl]) for lvl in DROUGHT}
             if year_rows is not None and c.fips in year_rows.index:
                 card["drought_year_ago"] = {lvl: _r(year_rows.at[c.fips, lvl]) for lvl in DROUGHT}
         if bans_ok:

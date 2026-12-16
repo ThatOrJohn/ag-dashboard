@@ -1,5 +1,11 @@
 ---
 // Texas: the statewide this-week digest and the way into every district.
+import Places from "../components/Places.astro";
+import Exposure from "../components/Exposure.astro";
+import Trends from "../components/Trends.astro";
+import CalfValue from "../components/CalfValue.astro";
+import { mapLayers } from "../lib/layers";
+import { buildStories } from "../lib/stories";
 import Base from "../layouts/Base.astro";
 import AsOf from "../components/AsOf.astro";
 import CropCard from "../components/CropCard.astro";
@@ -10,18 +16,32 @@ import Headline from "../components/Headline.astro";
 import MarketCard from "../components/MarketCard.astro";
 import ScrewwormCard from "../components/ScrewwormCard.astro";
 import WaterCard from "../components/WaterCard.astro";
-import { loadLatest } from "../lib/data";
+import { loadLatest, loadDistrict, REGION } from "../lib/data";
 import { change, day, href, inches, pct } from "../lib/format";
 
 const L = loadLatest();
 const S = L.sources;
 const tx = L.texas;
 const districts = L.districts.toSorted((a, b) => a.name.localeCompare(b.name, "en"));
+const annual = Object.fromEntries(districts.flatMap(d=>loadDistrict(d.slug).counties.map(c=>[c.fips,c.annual] as const)));
 const fipsOf = (slug: string) => Object.entries(L.counties).filter(([, c]) => c.district === slug).map(([f]) => f);
 const statewide = L.markets.filter((m) => m.scope === "statewide");
 const anyStale = Object.entries(S).some(([key, source]) => !["screwworm", "boll_weevil", "twdb_groundwater", "usgs_streamflow"].includes(key) && source.stale);
 const drought = S.usdm.stale ? null : tx.drought;
 const burnBans = S.burn_bans.stale ? null : tx.burn_bans;
+const movers = districts.flatMap(d => {
+  if (S.usdm.stale || !d.drought?.week_ago) return [];
+  const delta = Math.round(d.drought.now.d1 - d.drought.week_ago.d1);
+  return delta ? [{...d,delta,share:d.drought.now.d1}] : [];
+}).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
+const lead = movers[0];
+const counter = lead && movers.find(d=>d.delta*lead.delta<0 && Math.abs(d.delta)>=5);
+const regionName = (name:string) => /Plains$/.test(name) ? "the "+name : name;
+const headline = lead && Math.abs(lead.delta)>=5
+  ? "Drought "+(lead.delta<0?"eases":"spreads")+" in "+regionName(lead.name)
+  : "Texas agriculture this week";
+const stories = buildStories().filter(b=>b.area.level==="state" && b.area.id===REGION && b.story);
+const quiet = tx.pasture.status==="out_of_season" && Object.values(tx.crops).every(c=>c.progress.status==="out_of_season" && c.condition.status==="out_of_season");
 const otherTopics = tx.headline?.items?.filter(({ topic }) => topic !== "drought" && topic !== "burn_bans").map(({ topic }) => topic);
 const screwworm = tx.screwworm && S.screwworm && !S.screwworm.stale && !S.screwworm.delayed ? tx.screwworm : null;
 const bollWeevil = tx.boll_weevil && S.boll_weevil && !S.boll_weevil.stale && S.boll_weevil.as_of && tx.boll_weevil.zones.length > 0;
@@ -42,18 +62,37 @@ const pests = [
 <Base title="Texas agriculture this week · Ag Dashboard" description="Drought, crop progress, cattle prices and burn bans for Texas, in plain language, from public data. Updated weekly." current="texas">
   <div class="overview">
     <div>
-      <span class="eyebrow">Week of {day(L.asof)}</span>
-      <h1>Texas agriculture this week</h1>
-      <Headline headline={tx.headline} sources={S} asof={L.asof} topics={otherTopics?.length ? otherTopics : undefined} limit={1} />
+      <Places />
+      <span class="eyebrow">Texas agriculture · Week of {day(L.asof)}</span>
+      <h1>{headline}</h1>
+      {lead && Math.abs(lead.delta)>=5 ? <>
+        <p class="lede">Drought coverage {lead.delta<0?'fell':'rose'} {Math.abs(lead.delta)} percentage points to {pct(lead.share)}.{counter && ` In ${regionName(counter.name)}, it ${counter.delta<0?'fell':'rose'} ${Math.abs(counter.delta)} points to ${pct(counter.share)}.`}</p>
+        <p class="asof">U.S. Drought Monitor · {day(S.usdm.as_of)} · <a href="#changes">See regional changes</a></p>
+      </> :
+      <Headline headline={tx.headline} sources={S} asof={L.asof} topics={otherTopics?.length ? otherTopics : undefined} limit={1} />}
       <Conditions asof={L.asof} drought={drought} burnBans={burnBans} pests={pests} />
       <a class="district-jump" href="#districts-h">Compare Texas districts</a>
     </div>
-    <DroughtMap counties={L.counties} showDrought={!S.usdm.stale} title="Texas counties" link={(f) => {
+    <DroughtMap layers={mapLayers(L,annual)} sourceDate={day(S.usdm.as_of)} counties={L.counties} showDrought={!S.usdm.stale} title="Texas counties" link={(f) => {
       const d = L.counties[f]?.district;
-      return d ? href(`district/${d}/#c-${f}`) : null;
+      return d ? href(`county/${f}/`) : null;
     }} labels={L.districts.map((d) => ({ text: d.name, fips: fipsOf(d.slug) }))} />
   </div>
 
+  <Trends/>
+  {movers.length>0 && <section id="changes">
+    <h2>What changed this week</h2>
+    <p>Largest shifts in the share of district land in drought (D1 or worse).</p>
+    <div class="moves">
+      {movers.slice(0,5).map(d=><a href={href('district/'+d.slug+'/')}>
+        <b>{d.name}</b>
+        <span class="track" aria-hidden="true"><i style={{width:50*Math.abs(d.delta)/Math.abs(lead.delta)+'%', [d.delta<0?'right':'left']:'50%',background:d.delta<0?'var(--accent)':'var(--orange)'}}/></span>
+        <span class="num">{d.delta>0?'+':''}{d.delta} pt{Math.abs(d.delta)!==1?'s':''}</span>
+        <span>{pct(d.share)} now</span>
+      </a>)}
+    </div>
+    <p class="asof">U.S. Drought Monitor · {day(S.usdm.as_of)} · Weighted by county land area</p>
+  </section>}
   <section aria-labelledby="weekly-h">
     <h2 id="weekly-h">Weekly roundup</h2>
     <Headline headline={tx.headline} sources={S} asof={L.asof} />
@@ -64,6 +103,13 @@ const pests = [
     {anyStale && <p class="notice warn">Some sources haven't updated recently, so their sections are hidden. See <a href={href("about/")}>About the data</a>.</p>}
   </section>
 
+  {stories.length>0 && <section>
+    <h2>Texas in motion</h2>
+    <div class="grid">{stories.slice(0,3).map(b=><a class="story" href={href('stories/'+b.path+'/')}>
+      <img loading="lazy" width="1200" height="630" src={href('og/'+b.image+'.png')} alt=""/>
+      {b.story!.title} →
+    </a>)}</div>
+  </section>}
   <div class="condition-details">
     {drought && (
       <section aria-labelledby="drought-h">
@@ -81,9 +127,10 @@ const pests = [
         <AsOf source={S.burn_bans} label="Updated" note="county judges set bans; check yours before burning" />
       </section>
     )}
-    {tx.water?.map((card) => <WaterCard card={card} source={S[card.source]} level={2} />)}
+    {tx.water?.length ? <div id="water">{tx.water.map((card) => <WaterCard card={card} source={S[card.source]} level={2} />)}</div> : null}
   </div>
 
+  <Exposure annual={annual} />
   <section id="rest-h" aria-labelledby="districts-h">
     <h2 id="districts-h">Texas districts</h2>
     <p class="muted">Select a district for its local conditions and county details. <span class="district-scroll-hint">Scroll the table sideways for more columns.</span></p>
@@ -93,7 +140,7 @@ const pests = [
         <thead><tr><th scope="col">District</th><th class="n" scope="col">In drought (D1+)</th><th class="n" scope="col">vs last week</th><th class="n" scope="col">{`Rain, 7 days to ${day(S.nclimgrid.as_of, L.asof)}`}</th><th class="n" scope="col">Rain vs normal, 30 days</th><th class="n" scope="col">Counties with burn bans</th></tr></thead>
         <tbody>
           {districts.map((d) => (
-            <tr>
+            <tr data-sort={JSON.stringify([d.name,d.drought?.now.d1,d.drought?.week_ago ? d.drought.now.d1-d.drought.week_ago.d1:null,d.rain_7d_in,d.rain_vs_normal?.pct,d.burn_bans])}>
               <th scope="row"><a href={href(`district/${d.slug}/`)}>{d.name}</a></th>
               <td class="n">{d.drought ? pct(d.drought.now.d1) : "n/a"}</td>
               <td class="n">{d.drought?.week_ago ? change(d.drought.now.d1, d.drought.week_ago.d1) : "n/a"}</td>
@@ -112,17 +159,20 @@ const pests = [
     <h2 id="crops-h">Crops</h2>
     <p class="muted">Statewide: NASS reports weekly crop progress and condition for Texas as a whole, not by district.</p>
     {S.nass.stale ? <p class="notice">Crop reports are hidden: NASS's newest report is older than I expect.</p> : (
+      <details open={!quiet}>
+        <summary>{quiet?"Weekly crop reports have ended for the season · View final dates and outlook results":"Crop progress and condition"}</summary>
       <div class="grid">
         {(["wheat", "cotton", "corn", "sorghum"] as const).map((c) => (
           <CropCard crop={c} progress={tx.crops[c].progress} condition={tx.crops[c].condition} source={S.nass} asof={L.asof} />
         ))}
         <CropCard crop="pasture" title="Pasture and range" condition={tx.pasture} source={S.nass} asof={L.asof} />
-      </div>
+      </div></details>
     )}
   </section>
 
   <section aria-labelledby="cattle-h">
     <h2 id="cattle-h">Cattle markets</h2>
+    <CalfValue/>
     <div class="grid">
       {statewide.map((m) => <MarketCard market={m} source={S.ams} asof={L.asof} />)}
     </div>
@@ -135,7 +185,52 @@ const pests = [
 
 </Base>
 
+<script>
+  const table = document.querySelector<HTMLTableElement>(".district-table table")!;
+  const headers = Array.from(table.tHead!.rows[0].cells);
+  const rows = Array.from(table.tBodies[0].rows).map(row=>({row,values:JSON.parse(row.dataset.sort!)}));
+  headers.forEach((th,i)=>{
+    const button = document.createElement("button");
+    button.textContent = th.textContent;
+    button.type = "button";
+    if (!i) th.setAttribute("aria-sort","ascending");
+    th.replaceChildren(button);
+    button.onclick = ()=>{
+      const asc = th.getAttribute("aria-sort")==="descending" || (!i && !th.hasAttribute("aria-sort"));
+      headers.forEach(cell=>cell.removeAttribute("aria-sort"));
+      th.setAttribute("aria-sort",asc?"ascending":"descending");
+      rows.sort((a,b)=>{
+        const x=a.values[i],y=b.values[i];
+        if (x==null || y==null) return Number(x==null)-Number(y==null);
+        return (asc?1:-1)*(i===0?x.localeCompare(y,"en"):x-y);
+      });
+      table.tBodies[0].append(...rows.map(r=>r.row));
+    };
+  });
+</script>
 <style>
+  .district-table th :global(button) { color:inherit; background:none; border:none; padding:0; font:inherit; text-align:inherit; cursor:pointer; }
+  .district-table th :global(button)::after { content:" ↕"; }
+  .district-table th[aria-sort="descending"] :global(button)::after { content:" ↓"; }
+  .district-table th[aria-sort="ascending"] :global(button)::after { content:" ↑"; }
+
+  h1 { text-wrap:balance; font-size:clamp(2rem,3.65vw,3.25rem); line-height:1.05; }
+  .eyebrow { color:var(--green-ink); }
+  .lede { margin-bottom:.25rem; }
+  .moves a { display:grid; grid-template-columns: minmax(8rem,1fr) 3fr 5.5rem 5rem; align-items:center; gap:.6rem; text-align:right; text-decoration:none; color:var(--ink); padding:.7rem 0; border-bottom:1px solid var(--rule); }
+  .moves b { color:var(--accent-ink); text-align:left; }
+  .moves a:hover b { text-decoration:underline; }
+  .track { position:relative; background:var(--paper-2); height:.75rem; }
+  .track:after { content:""; position:absolute; left:50%; top:-.2rem; bottom:-.2rem; border-left:1px solid var(--ink-3); }
+  i { position:absolute; height:100%; }
+  .story { font:500 1.2rem var(--font-serif); text-decoration:none; }
+  .story img { width:100%; height:auto; display:block; border-radius:var(--radius); margin-bottom:.6rem; }
+  summary { cursor:pointer; margin-bottom:1rem; }
+  @media(max-width:600px) {
+    .moves a { grid-template-columns:1fr auto auto; font-size:.9rem; }
+    .track { grid-row:2; grid-column:1/-1; }
+  }
+
   .district-jump {
     display: inline-flex;
     align-items: center;

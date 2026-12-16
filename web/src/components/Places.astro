@@ -1,0 +1,106 @@
+---
+import { href, pct, inches, day } from "../lib/format";
+import { loadLatest } from "../lib/data";
+interface Props { current?: string }
+const { current } = Astro.props;
+const { counties, sources, asof } = loadLatest();
+const entries = Object.entries(counties).sort(([,a],[,b]) => a.name.localeCompare(b.name));
+---
+<div class="places" id="places">
+  <div class="search">
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
+    <input type="search" id="find-county" autocomplete="off" placeholder="Find your county" aria-label="Find your county" aria-controls="results" />
+    <div id="results" hidden>
+      {entries.map(([f,c]) => <a href={href('county/'+f+'/')} data-id={f} data-conditions={[c.drought && pct(c.drought.d1)+' in drought',c.next_7d_in != null && inches(c.next_7d_in)+' forecast'].filter(Boolean).join(' · ')}>{c.name} County</a>)}
+      <span hidden role="status">No matching county</span>
+    </div>
+  </div>
+  {current && <button hidden data-save={current} type="button">Save county</button>}
+  <noscript><a href={href('#districts-h')}>Browse counties by district</a></noscript>
+  <div class="saved" hidden>
+    <span class="eyebrow">My places</span>
+    <div id="favorites"></div>
+    <small>Saved on this device · Drought Monitor {day(sources.usdm.as_of,asof)} · NWS 7-day forecast {day(sources.nws?.as_of,asof)}</small>
+  </div>
+</div>
+<script>
+  const input = document.querySelector<HTMLInputElement>('#find-county')!;
+  const results = document.getElementById('results')!;
+  const links = [...results.querySelectorAll('a')];
+  function filter() {
+    const term = input.value.trim().toLowerCase();
+    for (const a of links) a.hidden = !a.textContent!.toLowerCase().includes(term);
+    results.querySelector('span')!.hidden = links.some(a => !a.hidden);
+    results.hidden = false;
+  }
+  input.oninput = input.onclick = filter;
+  input.onfocus = () => { if(input.value) filter(); };
+  const box = input.parentElement!;
+  box.addEventListener('focusout', e => {
+    if (!box.contains(e.relatedTarget as Node)) results.hidden = true;
+  });
+  box.onkeydown = e => {
+    if (e.key === 'Escape') { input.focus(); results.hidden = true; }
+    if (e.key === 'Enter' && e.target === input && input.value.trim()) {
+      const exact = input.value.trim().toLowerCase().replace(/ county$/, '')+' county';
+      (links.find(a => a.textContent!.toLowerCase() === exact) ?? links.find(a => !a.hidden))?.click();
+    }
+    if (['ArrowDown','ArrowUp'].includes(e.key)) {
+      e.preventDefault();
+      filter();
+      const choices = [input,...links.filter(a => !a.hidden)];
+      choices.at((choices.indexOf(e.target as HTMLInputElement)+(e.key==='ArrowDown'?1:-1))%choices.length)?.focus();
+    }
+  };
+  const save = document.querySelector<HTMLButtonElement>('[data-save]');
+  const favorites = document.getElementById('favorites')!;
+  const key = 'ag-dashboard:counties';
+  function renderPlaces(toggle = false) {
+    try {
+      const ids = new Set<string>(JSON.parse(localStorage.getItem(key) ?? '[]'));
+      if (save) {
+        const id = save.dataset.save!;
+        if (toggle) {
+          if (ids.has(id)) ids.delete(id); else ids.add(id);
+          localStorage.setItem(key,JSON.stringify([...ids]));
+        }
+        save.hidden = false;
+        save.textContent = ids.has(id) ? '★ Saved · Remove' : '☆ Save county';
+        save.setAttribute('aria-pressed',String(ids.has(id)));
+      }
+      favorites.replaceChildren();
+      for (const link of links.filter(a => ids.has(a.dataset.id!))) {
+        const a = document.createElement('a');
+        a.href = link.href;
+        a.textContent = link.textContent;
+        const detail = document.createElement('small');
+        detail.textContent = link.dataset.conditions!;
+        a.append(detail);
+        favorites.append(a);
+      }
+      favorites.parentElement!.hidden = !favorites.childElementCount;
+    } catch {
+      if (save) { save.hidden = false; save.disabled = true; save.textContent = 'Device storage unavailable'; }
+    }
+  }
+  if (save) save.onclick = () => renderPlaces(true);
+  window.addEventListener('pageshow', () => renderPlaces());
+  window.addEventListener('storage', () => renderPlaces());
+  renderPlaces();
+</script>
+<style>
+  .places { display:flex; gap:.6rem; flex-wrap:wrap; margin:0 0 1.35rem; }
+  .search { position:relative; flex:1 1 14rem; }
+  svg { position:absolute; top:15px; left:16px; pointer-events:none; }
+  input, button { font:inherit; color:var(--ink); border:1px solid var(--rule); background:var(--paper); border-radius:var(--radius); height:50px; padding:0 1rem; }
+  input { width:100%; padding-left:3rem; border-color:var(--ink-3); }
+  input::placeholder { color:var(--ink-2); }
+  button { cursor:pointer; background:var(--green-tint); color:var(--green-ink); font-weight:600; }
+  #results { position:absolute; z-index:4; top:100%; width:100%; max-height:16rem; overflow:auto; background:var(--paper); box-shadow:0 10px 24px #0002; border:1px solid var(--rule); }
+  #results a:not([hidden]), #results span:not([hidden]) { display:block; padding:.7rem 1rem; }
+  #results a:hover, #results a:focus { background:var(--accent-tint); }
+  .saved { width:100%; min-width:0; }
+  #favorites { display:flex; gap:.5rem; overflow:auto; padding:.25rem; }
+  #favorites :global(a) { flex:none; padding:.6rem; background:var(--paper-2); border-radius:var(--radius); text-decoration:none; font-weight:600; }
+  .saved :global(small) { display:block; font-weight:400; color:var(--ink-2); }
+</style>

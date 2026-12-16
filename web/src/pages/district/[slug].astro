@@ -199,6 +199,7 @@ const pests = screwworm && detection ? [{
               {S.stage4 && !S.stage4.stale && c.rain_estimate && (<><dt>{`Rain since, to ${day(c.rain_estimate.through, L.asof)}`}</dt><dd>{`about ${inches(c.rain_estimate.in)} (estimate)`}</dd></>)}
               {c.next_7d_in != null && (<><dt>Rain forecast, next 7 days</dt><dd>{inches(c.next_7d_in)}</dd></>)}
             </dl>
+            <p><a href={href("county/"+c.fips+"/")}>Open or save {c.name} County →</a></p>
             <CountyAnnual annual={c.annual} sources={S} asof={L.asof} />
           </details>
         );

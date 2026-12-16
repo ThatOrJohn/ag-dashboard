@@ -63,20 +63,20 @@ const THEME_INIT =
           <a class="nav-state" href={href()} aria-current={current === "texas" ? "page" : undefined}>Texas</a>
           {/* The rule sets the whole state apart from its districts. */}
           <span class="nav-sep" aria-hidden="true" />
-          {homes.map((d) => (
-            <a class="nav-district" href={href(`district/${d.slug}/`)} aria-current={current === d.slug ? "page" : undefined}>{d.name}</a>
-          ))}
-          {/* Wide screens: the featured districts are inline and this menu holds the rest. Narrow screens: every
-              district folds into it so the header stays one row. */}
+          <a class="topic" href={href("#find-county")}>My county</a>
+          <a class="topic" href={href("#county-map-h")}>Map</a>
+          <a class="topic" href={href("#crops-h")}>Crops</a>
+          <a class="topic" href={href("for/cattle-hay/")}>Livestock</a>
+          <a class="topic" href={href("for/land-water/")}>Water</a>
           <details class="nav-menu">
-            <summary><span class="nav-wide">More districts</span><span class="nav-narrow">Districts</span></summary>
+            <summary>Districts</summary>
             <div class="nav-menu-list">
               <a class="nav-phone" href={href()} aria-current={current === "texas" ? "page" : undefined}>All of Texas</a>
               <span class="nav-phone nav-menu-rule" aria-hidden="true" />
               {homes.map((d) => (
-                <a class="nav-narrow" href={href(`district/${d.slug}/`)} aria-current={current === d.slug ? "page" : undefined}>{d.name}</a>
+                <a href={href(`district/${d.slug}/`)} aria-current={current === d.slug ? "page" : undefined}>{d.name}</a>
               ))}
-              <span class="nav-narrow nav-menu-rule" aria-hidden="true" />
+              <span class="nav-menu-rule" aria-hidden="true" />
               {others.map((d) => (
                 <a href={href(`district/${d.slug}/`)} aria-current={current === d.slug ? "page" : undefined}>{d.name}</a>
               ))}

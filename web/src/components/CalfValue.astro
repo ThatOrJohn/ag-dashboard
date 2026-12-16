@@ -1,0 +1,48 @@
+---
+import {loadLatest} from "../lib/data";
+import {SERIES,day,usd} from "../lib/format";
+const prices = loadLatest().markets.flatMap(m=>m.stale || !m.report_date ? [] : (m.series??[]).flatMap(s=>{
+  if(s.price_cwt==null || !/^(steers|heifers):(500|700)$/.test(s.id)) return [];
+  return [{price:s.price_cwt,min:Number(s.id.split(':')[1]),label:SERIES[s.id]+' · '+m.name+' · '+day(m.report_date)+' · '+usd(s.price_cwt)+'/cwt'}];
+}));
+---
+{prices.length>0 && <details class="card" id="calves" hidden>
+  <summary>Estimate gross calf value</summary>
+  <form>
+    <label>USDA AMS auction average<select>{prices.map(p=><option data-min={p.min} value={p.price}>{p.label}</option>)}</select></label>
+    <label>Head<input type="number" min="1" step="1" required value="1"/></label>
+    <label>Average weight (lb)<input type="number" required step="1"/></label>
+    <output aria-live="polite"></output>
+  </form>
+  <small>Head × pounds per head × reported price per hundredweight ÷ 100. Before freight, fees and shrink. Actual sale prices vary.</small>
+</details>}
+<script>
+  const card=document.querySelector<HTMLElement>('#calves');
+  if(card) {
+    const select=card.querySelector('select')!;
+    const [head,weight]=card.querySelectorAll('input');
+    const output=card.querySelector('output')!;
+    function update(){
+      output.value=head.validity.valid && weight.validity.valid ? 'Gross estimate '+(head.valueAsNumber*weight.valueAsNumber*Number(select.value)/100).toLocaleString('en-US',{style:'currency',currency:'USD'}) : 'Enter whole head and a weight from '+weight.min+' to '+weight.max+' lb.';
+    }
+    function resetWeight(){
+      const min=Number(select.selectedOptions[0].dataset.min);
+      weight.min=String(min); weight.max=String(min+99);
+      if(!weight.validity.valid) weight.value=String(min+50);
+      update();
+    }
+    select.onchange=resetWeight;
+    head.oninput=weight.oninput=update;
+    resetWeight();
+    card.hidden=false;
+  }
+</script>
+<style>
+  details { margin:1rem 0; }
+  summary { cursor:pointer; font-weight:600; }
+  form { display:flex; flex-wrap:wrap; gap:1rem; margin:1rem 0; align-items:end; }
+  label { min-width:0; }
+  select,input { display:block; font:inherit; padding:.6rem; max-width:100%; }
+  input { width:9rem; }
+  output { font:500 1.4rem var(--font-serif); }
+</style>

@@ -1,0 +1,104 @@
+---
+import Base from "../../layouts/Base.astro";
+import Places from "../../components/Places.astro";
+import CountyAnnual from "../../components/CountyAnnual.astro";
+import DroughtBar from "../../components/DroughtBar.astro";
+import AsOf from "../../components/AsOf.astro";
+import MarketCard from "../../components/MarketCard.astro";
+import { loadDistrict, loadLatest } from "../../lib/data";
+import { category, categoryName, change, day, href, inches, pct } from "../../lib/format";
+import { countyPaths } from "../../lib/geo";
+
+export function getStaticPaths() {
+  const L = loadLatest();
+  return L.districts.flatMap(({slug}) => {
+    const district = loadDistrict(slug);
+    const shapes = countyPaths(district.counties[0].fips.slice(0,2), new Set(district.counties.map(c=>c.fips)),160,130,()=>slug).shapes;
+    return district.counties.map(c => ({ params:{ fips:c.fips }, props:{ c, district, shapes, L } }));
+  });
+}
+const { c, district, shapes, L } = Astro.props;
+const S = L.sources;
+const rain = !S.nclimgrid.stale && c.rain_vs_normal;
+const delta = rain ? +(rain.in-rain.normal_in).toFixed(2) : null;
+const drought = !S.usdm.stale && c.drought;
+const markets = district.markets.filter(m=>m.district===district.slug);
+const title = c.name+' County';
+---
+<Base title={title+' agriculture · Texas'} description={'Weekly drought, rainfall, burn bans, forecast and farm data for '+title+', Texas.'}>
+  <header class="county-top">
+    <div>
+      <span class="eyebrow"><a href={href()}>Texas</a> / <a href={href('district/'+district.slug+'/')}>{district.name}</a> · {day(L.asof)}</span>
+      <h1>{title}</h1>
+      <Places current={c.fips}/>
+    </div>
+    <svg viewBox="-2 -2 164 134" role="img" aria-label={title+' in '+district.name}>
+      {shapes.map(s => <path d={s.d} stroke="var(--paper)" fill={s.fips===c.fips?'var(--green)':'var(--paper-3)'}/>)}
+    </svg>
+  </header>
+  <div class="readings">
+    <section>
+      <h2>Drought</h2>
+      {drought ? <>
+        <strong>{pct(drought.d1)}</strong> of land in drought
+        <p>{categoryName(category(drought))} by majority area</p>
+        <DroughtBar levels={drought} label={'Share of '+title+' by drought category'}/>
+        {c.drought_week_ago && <p>Coverage {change(drought.d1,c.drought_week_ago.d1)} from last week.</p>}
+        {c.drought_year_ago && <p>A year ago · {pct(c.drought_year_ago.d1)} in drought</p>}
+        <AsOf source={S.usdm}/>
+      </> : <p>No current report.</p>}
+    </section>
+    <section>
+      <h2>Rain over 30 days</h2>
+      {c.last_30d_in != null && !S.nclimgrid.stale ? <>
+        <strong>{inches(c.last_30d_in)}</strong> {rain && rain.pct!=null && pct(rain.pct)+' of normal'}
+        {rain && delta!=null && <>
+          <div class="bars" aria-hidden="true">
+            {[rain.in,rain.normal_in].map(v=><i style={{width:100*v/Math.max(.01,rain.in,rain.normal_in)+'%'}}/>)}
+          </div>
+          <p>{delta===0?'At normal':inches(Math.abs(delta))+(delta<0?' below':' above')} the 1991–2020 normal of {inches(rain.normal_in)}.</p>
+        </>}
+        <p>Last 7 days · {inches(c.last_7d_in)}</p>
+        <AsOf source={S.nclimgrid} label="Through" date={c.through} note="county average"/>
+        {c.rain_estimate && S.stage4 && !S.stage4.stale && <>
+          <p class="estimate">Estimated since then · {inches(c.rain_estimate.in)}</p>
+          <AsOf source={S.stage4} label="Through" date={c.rain_estimate.through}/>
+        </>}
+      </> : <p>No current observations.</p>}
+    </section>
+    <section>
+      <h2>Rain forecast</h2>
+      {c.next_7d_in != null && S.nws && !S.nws.stale ? <>
+        <strong>{inches(c.next_7d_in)}</strong> next 7 days
+        <AsOf source={S.nws} note="at the county center"/>
+      </> : <p>No current forecast.</p>}
+      <h2>Burn restrictions</h2>
+      {c.burn_ban!=null && !S.burn_bans.stale ? <>
+        <b>{c.burn_ban?'Burn ban in effect':'No burn ban reported'}</b>
+        <AsOf source={S.burn_bans} note="check with the county before burning"/>
+      </> : <p>Check with the county for current restrictions.</p>}
+    </section>
+  </div>
+  <p class="more"><a href={href('district/'+district.slug+'/#c-'+c.fips)}>Compare counties in {district.name} →</a> <button type="button" id="print">Print report</button></p>
+  {markets.length>0 && <><h2>District markets</h2><div class="grid">{markets.map(m=><MarketCard market={m} source={S.ams} asof={L.asof}/>)}</div></>}
+  <div class="history"><CountyAnnual annual={c.annual} sources={S} asof={L.asof} standalone/></div>
+</Base>
+<script>
+  document.getElementById('print')!.onclick = () => window.print();
+</script>
+<style>
+  .county-top,.more { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem; }
+  .county-top div { width:min(100%,40rem); }
+  .county-top svg { width:10rem; }
+  .readings { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap:1.5rem; }
+  section { border-top:2px solid var(--green); padding:1.2rem 0; }
+  h2:first-child { margin-top:0; }
+  strong { display:block; font:500 2.5rem var(--font-serif); }
+  .estimate,.bars { margin:1rem 0 .4rem; }
+  i { display:block; height:.7rem; background:var(--accent); margin:.3rem 0; }
+  i+i { background:var(--ink-3); }
+  .history { max-width:46rem; }
+  button { cursor:pointer; font:inherit; padding:.6rem 1rem; border:none; background:var(--green-tint); color:var(--green-ink); border-radius:var(--radius); }
+  @media(max-width:880px) { .county-top svg { display:none; } }
+  @media print { :global(.masthead), :global(.places),.more,:global(.foot) { display:none; } section { break-inside:avoid; } }
+</style>
