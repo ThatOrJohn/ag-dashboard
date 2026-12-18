@@ -3,6 +3,8 @@
 User-visible changes, newest first.
 
 ## Unreleased
+- The site now has a sitemap (`sitemap-index.xml`) and a `robots.txt` that points to it, so search engines can
+  find every district, county and story page.
 - Burn bans are back. Texas A&M Forest Service renamed a style in its burn-ban map file on Dec. 8, which hid
   the section; I now read each county's map color, so a renamed style no longer hides it.
 - In the header, "Texas" now stands apart from the districts: it is always bold, with a thin rule between it and
