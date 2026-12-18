@@ -1,9 +1,148 @@
 ---
-// GitHub Pages serves 404.html from the site root for any missing path, so this one covers every page of the site.
 import Base from "../layouts/Base.astro";
 import { href } from "../lib/format";
+
+// Static poses keep the scene composed when motion is disabled.
+const herd = [
+  { coat: "var(--amber)", pose: "translate(89 94) rotate(-6) scale(.67)", delay: -1.05 },
+  { coat: "var(--orange)", pose: "translate(302 105) rotate(-7) scale(1.1)", delay: -2.25 },
+  { coat: "var(--ink-3)", pose: "translate(467 108) rotate(5) scale(1.28)", delay: -3.45 },
+];
 ---
 <Base title="Page not found · Ag Dashboard" description="That page isn't here. Start from the Texas overview.">
-  <h1>That page isn't here</h1>
-  <p class="lede">It may have moved. <a href={href()}>Start from the Texas overview</a>, or open a district from the menu.</p>
+  <div class="pasture">
+    <svg viewBox="0 0 760 265" role="img" aria-label="Three cattle making a break for it through a downed fence marked 404."
+      fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <defs>
+        <g id="post" fill="var(--paper-2)">
+          <path d="M0 0l-2-90 7-6 8 4L12 0Z"/>
+          <path d="M5-79v18m2 28v19" stroke-width="1.5"/>
+        </g>
+      </defs>
+      <!-- Distant pasture -->
+      <circle cx="562" cy="73" r="51" fill="var(--amber-tint)" stroke="none"/>
+      <g stroke="var(--ink-3)" stroke-width="2">
+        <path d="M22 125Q142 55 313 116T572 106Q646 76 734 122M407 129Q494 74 617 111"/>
+        <path d="M114 97l10-65 10 65m-15-31 12 15h-14l12-15Z"/>
+        {Array.from({ length: 10 }, (_, i) => (
+          <path transform={`rotate(${i * 36} 124 34)`} d="M124 34l-4-26 9 1Z" fill="var(--paper-3)"/>
+        ))}
+        <path d="M442 45q8-3 13 5 2-9 12-10m-57 20q6-2 10 4 2-7 9-7"/>
+      </g>
+      <path d="M21 199h214m314 0h188M79 213h55m27 0h17m464 1h52M41 199l-6-10m6 10 4-16m1 16 6-8"/>
+      <path stroke="var(--ink-3)" d="M259 234h128m-96-27h23m163 37h170m-225-14h34m-78-12h34"/>
+      <!-- The herd passes in front of the right rails and behind the left ones. -->
+      <path fill="var(--paper-2)" d="M461 191l85-59h185v16H550l-72 48 2-9ZM493 198l54-33h184v16H551l-42 20 1-6Z"/>
+      <use href="#post" transform="translate(544 199) rotate(-7)"/>
+      <use href="#post" x="696" y="199"/>
+      {herd.map(({ coat, pose, delay }) => (
+        <g class="runner" transform={pose} color={coat} style={`--start: ${delay}s`}>
+          <g class="stride">
+            <!-- Far legs, tail and near legs -->
+            <path class="hind far" fill="var(--ink)" d="M35 41L22 63l-23 9 3 8 28-9 19-20"/>
+            <path class="front far" fill="var(--ink)" d="M77 50l23 16 25-13-3-8-21 8-13-13"/>
+            <g class="tail">
+              <path d="M20 19Q5 25-2 9T-26 4"/>
+              <path fill="var(--ink)" d="M-25 4q-8-5-17 6 13 3 17-6"/>
+            </g>
+            <g class="hind">
+              <path fill="currentColor" d="M15 41L6 59l-24 9 3 9 30-8 20-18"/>
+              <path stroke-width="7" d="M-14 69l2 5"/>
+            </g>
+            <g class="front">
+              <path fill="currentColor" d="M83 53l25 9 29-16-4-8-24 11-15-13"/>
+              <path stroke-width="7" d="M131 42l3 5"/>
+            </g>
+            <!-- Coat and shoulder -->
+            <path fill="currentColor" d="M10 33Q10 6 41 11L77 15Q94 15 108 5l7 37Q98 68 59 61L28 56Q9 53 10 33Z"/>
+            <path fill="var(--paper)" stroke="none" d="M34 12q16 17 9 27t9 19l17 3q-9-13 0-24t-4-22Z"/>
+            <g transform="translate(107 6) rotate(-9)">
+              <path fill="var(--paper)" d="M-9 1Q-30-1-34-20q13 12 29 10h21q17 2 25-11Q40 1 14 2Z"/>
+              <path fill="currentColor" d="M-12 1Q-29-10-35 0q10 13 22 9M20 1Q34-9 43 0 33 13 20 9"/>
+              <path fill="currentColor" d="M-13 13Q-21-9 2-9q24-3 22 18l-3 23-27 1Z"/>
+              <path fill="var(--orange-tint)" d="M-8 26Q8 23 23 25q9 5 3 14-7 8-29 4-12-4-5-17Z"/>
+              <path stroke-width="5" d="M-5 7v1m21-1v1M0 30v1m17-1v1"/>
+            </g>
+          </g>
+        </g>
+      ))}
+      <path fill="var(--paper-2)" d="M27 133h202l98 56-18-2 6 9-90-47H27ZM27 165h198l61 29-17-1 3 6-51-18H27Z"/>
+      <use href="#post" x="64" y="199"/>
+      <use href="#post" transform="translate(215 199) rotate(9)"/>
+      <g transform="translate(187 97) rotate(11)">
+        <rect width="92" height="49" rx="3" fill="var(--paper)"/>
+        <text x="46" y="36" text-anchor="middle" fill="var(--ink)" stroke="none" font-family="var(--font-mono)" font-weight="700" font-size="34">404</text>
+      </g>
+    </svg>
+    <button type="button" hidden>Pause herd</button>
+    <span class="eyebrow">404 · Page not found</span>
+    <h1>The cows got out.</h1>
+    <p class="lede">Looks like this page went with them.</p>
+    <a href={href()}>Back to the Texas overview <span aria-hidden="true">→</span></a>
+  </div>
 </Base>
+
+<script>
+  const pasture = document.querySelector(".pasture")!;
+  const button = pasture.querySelector("button")!;
+  button.hidden = false;
+  button.addEventListener("click", () => {
+    const paused = pasture.classList.toggle("paused");
+    button.textContent = paused ? "Resume herd" : "Pause herd";
+  });
+</script>
+
+<style>
+  .pasture { position: relative; text-align: center; padding-bottom: 1rem; }
+  button {
+    position: absolute;
+    top: 0;
+    right: 0;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: .4rem;
+    color: var(--ink-2);
+    padding: .35rem .6rem;
+    cursor: pointer;
+  }
+  @media (max-width: 40rem) {
+    .pasture { padding-top: 2rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button { display: none; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .runner { animation: escape 3.6s linear var(--start) infinite; }
+    .stride { animation: bound .45s ease-in-out var(--start) infinite; }
+    .hind, .front, .tail {
+      transform-origin: 25px 44px;
+      animation: kick .45s ease-in-out var(--start) infinite;
+    }
+    .front { transform-origin: 92px 47px; animation-name: reach; }
+    .hind.far { transform-origin: 41px 45px; }
+    .front.far { transform-origin: 82px 45px; }
+    .far { animation-delay: calc(var(--start) - .225s); }
+    .tail { transform-origin: 20px 19px; animation-name: swish; }
+    .pasture:has(button[hidden]) svg * { animation: none; }
+    .paused svg * { animation-play-state: paused; }
+  }
+  @keyframes escape {
+    0% { transform: translate(-110px, 95px) scale(.65); }
+    45% { transform: translate(211px, 103px) scale(.8); }
+    60% { transform: translate(312px, 110px) scale(1); }
+    72% { transform: translate(436px, 117px) scale(1.22); }
+    100% { transform: translate(825px, 120px) scale(1.32); }
+  }
+  @keyframes bound {
+    0%, 100% { transform: translateY(-8px) rotate(-3deg); }
+    50% { transform: translateY(3px) rotate(2deg); }
+  }
+  @keyframes kick { 50% { transform: rotate(-54deg); } }
+  @keyframes reach { 50% { transform: rotate(76deg); } }
+  @keyframes swish { 50% { transform: rotate(32deg); } }
+
+  svg { display: block; width: min(100%, 46rem); margin: 0 auto 1.25rem; }
+  h1 { margin-bottom: .2em; }
+  .lede { margin: 0 auto 1rem; }
+  a { display: inline-block; padding: .65rem .25rem; font-weight: 600; }
+</style>

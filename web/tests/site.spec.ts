@@ -400,8 +400,25 @@ test("theme toggle switches and remembers", async ({ page }) => {
 
 test("ships a 404 page at the site root for GitHub Pages", async ({ page }) => {
   await page.goto("404/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("That page isn't here");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("The cows got out.");
+  await expect(page.locator("main")).toContainText("404 · Page not found");
+  await expect(page.getByRole("link", { name: "Back to the Texas overview" })).toHaveAttribute("href", new URL(ORIGIN).pathname);
   await expect(page.getByRole("contentinfo")).toContainText(NASS);
+});
+
+test("the 404 herd can pause and respects reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("404/");
+  const scene = page.locator("main svg");
+  const states = () => scene.evaluate((svg) => [...new Set(svg.getAnimations({ subtree: true }).map(a => a.playState))]);
+  await expect.poll(states).toEqual(["running"]);
+  await page.getByRole("button", { name: "Pause herd" }).click();
+  await expect.poll(states).toEqual(["paused"]);
+  await page.getByRole("button", { name: "Resume herd" }).click();
+  await expect.poll(states).toEqual(["running"]);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(states).toEqual([]);
+  await expect(page.locator("main button")).toBeHidden();
 });
 
 test("district map click opens the county card", async ({ page }) => {
