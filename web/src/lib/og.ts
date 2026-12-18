@@ -18,6 +18,7 @@ const FONTS = [
   { name: "Inter Tight", data: font("inter-tight", "inter-tight-latin-400-normal.woff"), weight: 400 as const, style: "normal" as const },
   { name: "Inter Tight", data: font("inter-tight", "inter-tight-latin-600-normal.woff"), weight: 600 as const, style: "normal" as const },
   { name: "Fraunces", data: font("fraunces", "fraunces-latin-500-normal.woff"), weight: 500 as const, style: "normal" as const },
+  { name: "Fraunces", data: font("fraunces", "fraunces-latin-700-normal.woff"), weight: 700 as const, style: "normal" as const },
 ];
 
 /** OKLCH → sRGB hex (via OKLab), so the image uses the light tokens exactly. */
@@ -65,7 +66,7 @@ export async function render(card: Card): Promise<Buffer> {
       fontFamily: "Inter Tight", padding: "56px 72px 44px" },
     h("div", { display: "flex", alignItems: "center", gap: 16 },
       { type: "img", props: { src: `data:image/svg+xml;base64,${Buffer.from(mark).toString("base64")}`, width: 44, height: 44 } },
-      h("div", { fontFamily: "Fraunces", fontSize: 34, fontWeight: 500, letterSpacing: -0.5 }, SITE_NAME),
+      h("div", { fontFamily: "Fraunces", fontSize: 34, fontWeight: 700, letterSpacing: -1.5 }, SITE_NAME),
       h("div", { fontSize: 20, fontWeight: 600, color: t["ink-2"], letterSpacing: 2.5, marginLeft: 12, paddingLeft: 16,
         borderLeft: `2px solid ${t.rule}` }, card.eyebrow.toUpperCase())),
     h("div", { display: "flex", flexDirection: "column", flex: 1, justifyContent: "center", gap: 22 },

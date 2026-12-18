@@ -57,7 +57,7 @@ const THEME_INIT =
       <div class="wide masthead-row">
         <a class="brand" href={href()}>
           <span class="mark" aria-hidden="true" set:html={markSvg("var(--ink)", "var(--paper)")} />
-          <span class="wm">Ag Dashboard</span>
+          <span class="wm">{SITE_NAME}</span>
         </a>
         <nav class="nav" aria-label="Site">
           <a class="nav-state" href={href()} aria-current={current === "texas" ? "page" : undefined}>Texas</a>
@@ -66,8 +66,8 @@ const THEME_INIT =
           <a class="topic" href={href("#find-county")}>My county</a>
           <a class="topic" href={href("#county-map-h")}>Map</a>
           <a class="topic" href={href("#crops-h")}>Crops</a>
-          <a class="topic" href={href("for/cattle-hay/")}>Livestock</a>
-          <a class="topic" href={href("for/land-water/")}>Water</a>
+          <a class="topic" href={href("for/cattle-hay/")} aria-current={current === "for-cattle-hay" ? "page" : undefined}>Livestock</a>
+          <a class="topic" href={href("for/land-water/")} aria-current={current === "for-land-water" ? "page" : undefined}>Water</a>
           <details class="nav-menu">
             <summary>Districts</summary>
             <div class="nav-menu-list">
@@ -82,7 +82,7 @@ const THEME_INIT =
               ))}
             </div>
           </details>
-          <a class="nav-stories" href={href("stories/")} aria-current={current === "stories" ? "page" : undefined}>Stories</a>
+          <a href={href("stories/")} aria-current={current === "stories" ? "page" : undefined}>Stories</a>
           <a href={href("about/")} aria-current={current === "about" ? "page" : undefined}>About</a>
           <button type="button" id="theme-toggle" aria-label="Switch color theme">
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5" /><path d="M12 1v3M12 20v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M1 12h3M20 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></svg>

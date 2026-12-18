@@ -1,9 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80">
-  <!-- Crop rows running to the horizon under a sun. Same drawing as the masthead mark in Base.astro. -->
-  <rect width="80" height="80" rx="8" fill="#22262d"/>
-  <g fill="none" stroke="#f3f5f8" stroke-width="4" stroke-linecap="round">
-    <path d="M12 36 H68"/>
-    <path d="M40 36 L10 70 M40 36 L25 70 M40 36 V70 M40 36 L55 70 M40 36 L70 70"/>
+  <rect width="80" height="80" rx="12" fill="#22262d"/>
+  <g fill="#f3f5f8">
+    <circle cx="54" cy="22" r="10"/>
+    <path d="M10 28Q31 28 48 37Q41 38 34 41Q23 36 10 36Z"/>
+    <path d="M10 42Q19 42 26 45L10 55Z"/>
+    <path d="M10 63Q35 40 70 40V45Q39 47 21 70H10Z"/>
+    <path d="M30 70Q45 51 70 50V55Q51 58 43 70Z"/>
+    <path d="M52 70Q59 62 70 61V70Z"/>
   </g>
-  <circle cx="57" cy="22" r="6" fill="#f3f5f8"/>
 </svg>

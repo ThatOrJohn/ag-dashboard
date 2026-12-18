@@ -20,7 +20,7 @@ two screens. Replays started below the fold, so a desktop visitor could miss the
   - up to 539 px: the brand is the mark alone (the wordmark stays as screen-reader text), and the "Texas"
     link moves to the top of the Districts menu as "All of Texas".
 - The nav says "About" instead of "About the data". The page itself is still titled About the data.
-- Stories is a rounded accent pill with no icon. A pill reads as a destination, not a menu toggle.
+- Stories originally used a rounded accent pill. The shared header now uses the same underline for Stories as for other sections. Only Districts has a dropdown chevron.
 - From 1024 px the Stories page puts flyovers and replays in two equal columns. Flyover cards wider than
   24rem (a container query) switch to a compact sideways layout with a small thumbnail. The district picker
   moves to its own full-width flyover band below both columns.

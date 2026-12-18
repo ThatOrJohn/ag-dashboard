@@ -70,45 +70,58 @@ p { margin: 0 0 .8em; }
 .brand { display: flex; align-items: center; gap: 10px; flex: none; text-decoration: none; color: var(--ink); min-height: 44px; }
 .brand .mark { display: block; width: 32px; height: 32px; flex: none; }
 .brand .mark svg { display: block; width: 100%; height: 100%; }
-.brand .wm { font-family: var(--font-serif); font-weight: 600; font-size: 1.3rem; letter-spacing: -0.01em; white-space: nowrap; }
+.brand .wm {
+  font: 700 1.5rem/1 var(--font-serif);
+  letter-spacing: -.045em;
+  word-spacing: .09em;
+  white-space: nowrap;
+}
 /* The header is always one row: the nav never wraps, and items fold into the district menu or drop out as the
    screen narrows (breakpoints below). */
 .nav { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; white-space: nowrap; }
 .nav a, .nav button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; color: var(--ink-2); text-decoration: none; border-radius: var(--radius); font: inherit; font-size: .95rem; }
 .nav a[aria-current="page"] { color: var(--ink); font-weight: 600; }
-/* "You are here" in the bar is a bar under the link, not weight alone, since Texas is always bold. */
-.nav > a:not(.nav-stories)[aria-current="page"] { box-shadow: inset 0 -2px 0 var(--accent); border-radius: var(--radius) var(--radius) 0 0; }
-/* Texas is the whole state, a level above the districts beside it: always in full ink and bold, then a rule. */
+.nav > a, .nav-menu summary { font-weight: 500; }
 .nav > a.nav-state { color: var(--ink); font-weight: 600; }
 .nav-sep { flex: none; width: 1px; height: 20px; margin-inline: 6px; background: var(--rule); }
-.nav a:hover, .nav button:hover { background: var(--paper-2); color: var(--ink); }
+.nav > a:is(:hover, [aria-current]), .nav-menu:is([open], :has(a[aria-current]:not(.nav-phone))) summary, .nav-menu summary:hover {
+  color: var(--accent-ink);
+  text-decoration: underline 2px var(--accent);
+  text-underline-offset: .5em;
+}
+.nav-menu-list a:hover, .nav button:hover { background: var(--paper-2); color: var(--ink); }
 .nav button { background: none; border: 0; cursor: pointer; min-width: 44px; justify-content: center; }
-/* Stories are my own take on the data, not a data view, so the link reads as its own kind of place: a pill,
-   not a menu toggle (no arrow, which read as "this expands"). */
-.nav a.nav-stories { margin-inline: 4px; padding-inline: 14px; border-radius: 999px; background: var(--accent-tint); color: var(--accent-ink); font-weight: 600; }
-.nav a.nav-stories:hover { background: var(--accent-tint); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent); }
-.nav a.nav-stories[aria-current="page"] { box-shadow: inset 0 0 0 1.5px var(--accent); }
 
 /* District menu: featured districts first. */
 .nav-menu { position: relative; }
 .nav-menu .nav-phone { display: none; }
 .nav-menu-rule { height: 1px; margin: 4px 6px; background: var(--rule); }
 .nav-menu summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; color: var(--ink-2); cursor: pointer; border-radius: var(--radius); font-size: .95rem; }
-.nav-menu summary:hover { background: var(--paper-2); color: var(--ink); }
+.nav-menu summary::-webkit-details-marker { display: none; }
+.nav-menu summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin: -3px 2px 0 9px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.nav-menu[open] summary::after { transform: translateY(3px) rotate(225deg); }
 .nav-menu-list { position: absolute; right: 0; top: 100%; z-index: 5; max-height: 80svh; overflow-y: auto; display: flex; flex-direction: column; min-width: 200px;
   background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius); padding: 4px; }
 @media (min-width: 1280px) {
-  .nav { gap: 0; }
-  .nav a, .nav-menu summary { padding-inline: 8px; }
   .nav-menu-list { left: 0; right: auto; }
+}
+@media (max-width: 599px), (min-width: 1000px) and (max-width: 1050px) {
+  .brand .wm { font-size: 1.25rem; }
 }
 @media (max-width: 999px) {
   .nav .topic { display: none; }
 }
 @media (max-width: 699px) {
   .nav { gap: 0; }
-  .nav a, .nav-menu summary { padding-inline: 8px; }
-  .nav a.nav-stories { margin-inline: 2px; padding-inline: 11px; }
+  .nav a, .nav-menu summary { padding-inline: 6px; }
 }
 @media (max-width: 539px) {
   /* Phones: the mark alone links home, and "Texas" moves to the top of the district menu. */
@@ -118,7 +131,6 @@ p { margin: 0 0 .8em; }
   .nav-menu span.nav-phone { display: block; }
 }
 @media (max-width: 359px) {
-  .nav a, .nav-menu summary { padding-inline: 6px; }
   .nav button { min-width: 40px; }
 }
 
