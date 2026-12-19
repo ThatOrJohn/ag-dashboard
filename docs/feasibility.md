@@ -1,5 +1,7 @@
 # Feasibility — what the sources actually return
 
+For the December 19, 2026 station coverage and access checks, see [TexasET and TexMesonet](weather-stations.md).
+
 Probed 2026-11-20 with `scripts/probe_sources.py` plus follow-up queries. Focus: the Blacklands NASS district
 and its neighboring counties (Williamson, Milam, Bell, Falls, McLennan, ...).
 

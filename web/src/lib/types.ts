@@ -136,7 +136,11 @@ export interface Persona {
 }
 
 type WaterSource = "twdb_reservoirs" | "twdb_groundwater" | "usgs_streamflow";
-export type SourceKey = "usdm" | "nass" | "ams" | "burn_bans" | "nws" | "census" | "nass_county" | "rap" | "cdl" | "nclimgrid" | "normals" | "stage4" | "screwworm" | "boll_weevil" | WaterSource;
+export type SoilStation = {
+  id: number; name: string; fips: string; lat: number; lon: number; time: string;
+  profile: { cm: number; moisture: number | null; temp: number | null; change?: number }[];
+};
+export type SourceKey = "texmesonet" | "usdm" | "nass" | "ams" | "burn_bans" | "nws" | "census" | "nass_county" | "rap" | "cdl" | "nclimgrid" | "normals" | "stage4" | "screwworm" | "boll_weevil" | WaterSource;
 
 type WaterComparison = { date: string; value: number };
 export type WaterIndicator = {
@@ -196,6 +200,7 @@ export interface Latest {
     pasture: ConditionCard;
     screwworm?: ScrewwormCard | null;
     boll_weevil?: BollWeevilReport | null;
+    soil?: SoilStation[];
     water?: WaterIndicator[];
     headline?: Headline;
     headline_all?: Headline;
@@ -231,6 +236,7 @@ export interface DistrictFile {
   drought_history: ({ date: string } & Partial<DroughtLevels>)[];
   weather?: WeatherStrip | null;
   season_rain?: SeasonRain | null;
+  soil?: SoilStation[];
   water?: WaterIndicator[];
   counties: ({ fips: string; annual?: CountyAnnual } & CountyCard)[];
   markets: MarketCard[];

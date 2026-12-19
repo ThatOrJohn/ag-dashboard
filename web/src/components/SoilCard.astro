@@ -1,0 +1,121 @@
+---
+import { countyPaths } from "../lib/geo";
+import { pulled } from "../lib/format";
+import type { CountyCard, SoilStation, Source } from "../lib/types";
+
+interface Props {
+  stations: SoilStation[];
+  counties: Record<string, CountyCard>;
+  source: Source;
+  keep?: string[];
+}
+const { stations, counties, source, keep } = Astro.props;
+const { shapes, borders, projection } = countyPaths(stations[0].fips.slice(0, 2),
+  keep ? new Set(keep) : null, 520, 440, f => counties[f]?.district ?? "");
+const depths = [5, 10, 20, 50];
+const bands = ["Under 10%", "10–19.9%", "20–29.9%", "30% or more", "No reading"];
+const sites = stations.map(s => {
+  const [x, y] = projection!([s.lon, s.lat])!;
+  const moisture = s.profile.find(r => r.cm === 10)?.moisture;
+  const band = moisture == null ? 4 : Math.min(3, Math.floor(moisture / 10));
+  const label = counties[s.fips].name + " County · " + s.name;
+  const rows = depths.map(cm => {
+    const r = s.profile.find(d => d.cm === cm);
+    return [r?.moisture == null ? "—" : r.moisture.toFixed(1) + "%",
+      r?.temp == null ? "—" : r.temp.toFixed(1) + "°F",
+      r?.change == null ? "—" : (r.change > 0 ? "+" : "") + r.change.toFixed(1)];
+  });
+  return { x, y, label, band, rows, stamp: pulled(s.time) };
+}).sort((a,b) => a.label.localeCompare(b.label));
+const first = sites[0];
+const changes = stations.some(s => s.profile.some(r => r.change != null));
+---
+<section aria-labelledby="soil-h" class="soil">
+  <h2 id="soil-h">Soil conditions</h2>
+  <p>{sites.length === 1 ? "One station reporting." : sites.length + " stations reporting. Select a dot or choose a station to see readings by depth."}</p>
+  <div class="soil-grid">
+    <div>
+      <svg viewBox="-12 -12 544 464" aria-hidden="true">
+        <path d={shapes.map(s => s.d).join(" ")} fill="var(--paper-2)" stroke="var(--rule)" />
+        <path d={borders} fill="none" stroke="var(--ink-3)" />
+        {sites.map((s, i) => <circle cx={s.x} cy={s.y} r={keep ? 8 : 5.5} data-index={i} class={'band'+s.band}>
+          <title>{s.label} · {s.rows[1][0]} at 10 cm</title>
+        </circle>)}
+        <circle class="ring" cx={first.x} cy={first.y} r="12" />
+      </svg>
+      <strong>Moisture at 10 cm (4 in)</strong>
+      <div class="key">{bands.map((band,i) => <span><i class={'band'+i}></i>{band}</span>)}</div>
+    </div>
+    <div class="profile">
+      <label for="soil-station" class="eyebrow">Station by county</label>
+      <select id="soil-station">
+        {sites.map(s => <option data-rows={JSON.stringify(s.rows)} data-stamp={s.stamp}>{s.label}</option>)}
+      </select>
+      <div aria-live="polite" aria-atomic="true">
+        <p class="stamp">Observed {first.stamp}</p>
+        <table>
+          <caption class="sr-only">Soil readings by depth</caption>
+          <thead><tr><th scope="col">Depth</th><th scope="col">Moisture</th><th scope="col">Temp.</th>{changes && <th scope="col">7-day Δ</th>}</tr></thead>
+          <tbody>{depths.map((cm,i) => <tr>
+            <th scope="row">{cm} cm <small>{Math.round(cm/2.54)} in</small></th>
+            {first.rows[i].slice(0, changes ? 3 : 2).map(value => <td class="num">{value}</td>)}
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <p>Moisture is the percentage of soil volume filled with water. The same percentage can mean different things in sand and clay.</p>
+      {changes && <p>7-day Δ shows the change in moisture in percentage points.</p>}
+      <p class="asof">A dash means no reading or comparison. Readings apply only to the station site.</p>
+      <a href={source.url}>{source.name}</a>
+    </div>
+  </div>
+</section>
+<script>
+  const picker = document.querySelector<HTMLSelectElement>("#soil-station");
+  if (picker) {
+    const root = picker.closest("section")!;
+    const dots = root.querySelectorAll<SVGCircleElement>("circle[data-index]");
+    const ring = root.querySelector<SVGCircleElement>(".ring")!;
+    function updateStation(select: HTMLSelectElement) {
+      const dot = dots[select.selectedIndex];
+      const data = select.selectedOptions[0].dataset;
+      ring.setAttribute("cx", dot.getAttribute("cx")!);
+      ring.setAttribute("cy", dot.getAttribute("cy")!);
+      root.querySelector(".stamp")!.textContent = "Observed " + data.stamp;
+      const rows: string[][] = JSON.parse(data.rows!);
+      root.querySelectorAll("tbody tr").forEach((tr, i) =>
+        tr.querySelectorAll("td").forEach((td,j) => td.textContent = rows[i][j]));
+    }
+    picker.addEventListener("change", () => updateStation(picker));
+    dots.forEach((dot,i) => dot.addEventListener("click", () => {
+      picker.selectedIndex = i;
+      updateStation(picker);
+    }));
+    updateStation(picker);
+  }
+</script>
+<style>
+  .soil-grid { display:grid; grid-template-columns: 1.15fr 1fr; gap:2rem; align-items:center; margin-top:1rem }
+  svg { display:block; width:100%; max-height:28rem }
+  .band0 { --color:var(--orange) }
+  .band1 { --color:var(--amber) }
+  .band2 { --color:var(--green) }
+  .band3 { --color:var(--accent) }
+  .band4 { --color:var(--paper) }
+  circle { fill:var(--color); stroke:var(--paper); stroke-width:1.5; cursor:pointer }
+  circle.band4 { stroke:var(--ink-3) }
+  circle:hover { stroke:var(--ink) }
+  .ring { fill:none; stroke:var(--ink); stroke-width:3; pointer-events:none }
+  .key { display:flex; flex-wrap:wrap; gap:.35rem .85rem; font-size:.87rem }
+  i { display:inline-block; width:.75rem; height:.75rem; border-radius:50%; background:var(--color); margin-right:.3rem; border:1px solid var(--ink-3) }
+  .profile { min-width:0; padding:1.25rem; border:1px solid var(--rule); border-radius:.65rem }
+  select { width:100%; margin:.45rem 0; font:inherit; font-weight:600; color:var(--ink); background:var(--paper); padding:.65rem .35rem; border:1px solid var(--ink-3); border-radius:.35rem }
+  .stamp { color:var(--ink-2); font-size:.92rem }
+  th,td { padding:.65rem .2rem; vertical-align:middle }
+  th:not(:first-child),td { text-align:right }
+  small { display:block; font-weight:400 }
+  @media(max-width:760px) {
+    .soil-grid { grid-template-columns:minmax(0,1fr); gap:1rem }
+    .profile { padding:.65rem }
+    td,th { font-size:.82rem }
+  }
+</style>

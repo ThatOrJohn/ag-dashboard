@@ -15,6 +15,7 @@ import DroughtMap from "../components/DroughtMap.astro";
 import Headline from "../components/Headline.astro";
 import MarketCard from "../components/MarketCard.astro";
 import ScrewwormCard from "../components/ScrewwormCard.astro";
+import SoilCard from "../components/SoilCard.astro";
 import WaterCard from "../components/WaterCard.astro";
 import { loadLatest, loadDistrict, REGION } from "../lib/data";
 import { change, day, href, inches, pct } from "../lib/format";
@@ -26,7 +27,7 @@ const districts = L.districts.toSorted((a, b) => a.name.localeCompare(b.name, "e
 const annual = Object.fromEntries(districts.flatMap(d=>loadDistrict(d.slug).counties.map(c=>[c.fips,c.annual] as const)));
 const fipsOf = (slug: string) => Object.entries(L.counties).filter(([, c]) => c.district === slug).map(([f]) => f);
 const statewide = L.markets.filter((m) => m.scope === "statewide");
-const anyStale = Object.entries(S).some(([key, source]) => !["screwworm", "boll_weevil", "twdb_groundwater", "usgs_streamflow"].includes(key) && source.stale);
+const anyStale = Object.entries(S).some(([key, source]) => !["texmesonet", "screwworm", "boll_weevil", "twdb_groundwater", "usgs_streamflow"].includes(key) && source.stale);
 const drought = S.usdm.stale ? null : tx.drought;
 const burnBans = S.burn_bans.stale ? null : tx.burn_bans;
 const movers = districts.flatMap(d => {
@@ -72,6 +73,7 @@ const pests = [
       <Headline headline={tx.headline} sources={S} asof={L.asof} topics={otherTopics?.length ? otherTopics : undefined} limit={1} />}
       <Conditions asof={L.asof} drought={drought} burnBans={burnBans} pests={pests} />
       <a class="district-jump" href="#districts-h">Compare Texas districts</a>
+      {!!tx.soil?.length && <a class="district-jump" href="#soil-h">Soil station map</a>}
     </div>
     <DroughtMap layers={mapLayers(L,annual)} sourceDate={day(S.usdm.as_of)} counties={L.counties} showDrought={!S.usdm.stale} title="Texas counties" link={(f) => {
       const d = L.counties[f]?.district;
@@ -130,6 +132,7 @@ const pests = [
     {tx.water?.length ? <div id="water">{tx.water.map((card) => <WaterCard card={card} source={S[card.source]} level={2} />)}</div> : null}
   </div>
 
+  {!!tx.soil?.length && <SoilCard stations={tx.soil} counties={L.counties} source={S.texmesonet} />}
   <Exposure annual={annual} />
   <section id="rest-h" aria-labelledby="districts-h">
     <h2 id="districts-h">Texas districts</h2>

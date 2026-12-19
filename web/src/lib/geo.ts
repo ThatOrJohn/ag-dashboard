@@ -19,7 +19,7 @@ export function countyPaths(stateFips: string, keep: Set<string> | null, width: 
                             groupOf: (fips: string) => string, fit?: Set<string>) {
   const inSet = (id: string) => id.startsWith(stateFips) && (!keep || keep.has(id));
   const feats = counties.features.filter(({ id }) => inSet(String(id)));
-  if (!stateFips || !feats.length) return { shapes: [], borders: "" };
+  if (!stateFips || !feats.length) return { shapes: [], borders: "", projection: null };
   const framed = fit ? feats.filter(({ id }) => fit.has(String(id))) : feats;
   const collection: FeatureCollection<Geometry> = { type: "FeatureCollection", features: framed.length ? framed : feats };
   const [lon, lat] = geoCentroid(collection);
@@ -34,7 +34,7 @@ export function countyPaths(stateFips: string, keep: Set<string> | null, width: 
   })) ?? "";
   return {
     shapes: feats.map((f) => shape(path, f)),
-    borders,
+    borders, projection: proj,
   };
 }
 

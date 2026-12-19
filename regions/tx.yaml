@@ -151,6 +151,11 @@ sources:
     license: Public domain (NOAA)
     max_age_days: 4
 
+  texmesonet:
+    name: TWDB TexMesonet
+    url: https://www.texmesonet.org/Apis
+    max_age_hours: 24
+
   twdb_reservoirs:
     name: TWDB reservoir storage
     url: https://waterdatafortexas.org/reservoirs/download

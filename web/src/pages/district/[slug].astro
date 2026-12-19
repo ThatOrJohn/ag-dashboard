@@ -11,6 +11,7 @@ import DroughtMap from "../../components/DroughtMap.astro";
 import Headline from "../../components/Headline.astro";
 import MarketCard from "../../components/MarketCard.astro";
 import WeatherStrip from "../../components/WeatherStrip.astro";
+import SoilCard from "../../components/SoilCard.astro";
 import WaterCard from "../../components/WaterCard.astro";
 import SeasonRain from "../../components/SeasonRain.astro";
 import { loadDistrict, loadLatest } from "../../lib/data";
@@ -77,6 +78,7 @@ const pests = screwworm && detection ? [{
     <ul>
       {hasRoundup && <li><a href="#weekly-h">Weekly roundup</a></li>}
       {hasConditions && <li><a href="#dr-h">Drought, rain and burn bans</a></li>}
+      {!!D.soil?.length && <li><a href="#soil-h">Soil conditions</a></li>}
       {hasWater && <li><a href="#water-h">Water conditions</a></li>}
       {weather && <li><a href="#wx-h">Temperature and rain</a></li>}
       {seasonRain && <li><a href="#sr-h">Rain since Jan. 1</a></li>}
@@ -153,6 +155,7 @@ const pests = screwworm && detection ? [{
     </section>
   )}
 
+  {!!D.soil?.length && <SoilCard stations={D.soil} counties={L.counties} source={S.texmesonet} keep={keep} />}
   {hasWater && (
     <section aria-labelledby="water-h">
       <h2 id="water-h">Water conditions</h2>

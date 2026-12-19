@@ -98,6 +98,11 @@ const homes = L.districts.filter((d) => d.home).map((d) => d.name);
       Forecast Centers, which I average over each county. It fills the days NOAA's county averages haven't
       reached yet and is always labeled an estimate. It often runs a little wetter than those averages, so it
       never goes into a "vs normal" figure, and NOAA's numbers replace it when they come out. Public domain.</li>
+    <li><strong><a href="https://www.texmesonet.org/Apis">TWDB TexMesonet</a></strong>.
+      Each dot shows a local station with soil readings from the 24 hours before the build.
+      Moisture is the share of soil volume occupied by water. Seven-day changes compare the same
+      station and depth within two hours of the original time of day. Soil type affects how much of
+      that water plants can use.</li>
     <li><strong><a href="https://waterdatafortexas.org/reservoirs/methodology">TWDB reservoir storage</a></strong>.
       Percent full is conservation storage divided by conservation capacity for the monitored water supply
       reservoirs in Texas or the named basin. The year-ago figure uses the same calendar date.</li>

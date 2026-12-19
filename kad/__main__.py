@@ -57,7 +57,9 @@ def cmd_backfill(region, args):
 
 
 def cmd_ingest(region, args):
-    from .adapters import ams, boll_weevil, burnbans, nass, nclimgrid, nws, screwworm, stage4, usdm, water
+    from .adapters import ams, boll_weevil, burnbans, nass, nclimgrid, nws, screwworm, stage4, texmesonet, usdm, water
+    if region.source("texmesonet"):
+        _try("texmesonet", texmesonet.refresh, region)
     if region.source("screwworm"):
         _try("screwworm", screwworm.refresh, region)
     if region.source("boll_weevil"):

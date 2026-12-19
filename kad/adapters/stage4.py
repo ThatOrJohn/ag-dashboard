@@ -24,6 +24,7 @@ import numpy as np
 import pandas as pd
 
 from ..config import REGIONS, Region
+from ..geometry import inside_ring
 from ..http import session
 
 BASE = "https://water.noaa.gov/resources/downloads/precip/stageIV"
@@ -44,17 +45,6 @@ def project(lon, lat):
     return rho * np.sin(lon - np.radians(LON0)), -rho * np.cos(lon - np.radians(LON0))
 
 
-def _inside(px: np.ndarray, py: np.ndarray, rx: np.ndarray, ry: np.ndarray) -> np.ndarray:
-    """Even-odd point-in-ring test, vectorized over points."""
-    c = np.zeros(px.shape, bool)
-    for a, b, a2, b2 in zip(rx, ry, np.roll(rx, -1), np.roll(ry, -1)):
-        if b == b2:
-            continue
-        m = (b > py) != (b2 > py)
-        c ^= m & (px < (a2 - a) * (py - b) / (b2 - b) + a)
-    return c
-
-
 def county_cells(geoms: dict[str, dict], x: np.ndarray, y: np.ndarray) -> dict[str, tuple[np.ndarray, np.ndarray]]:
     """County FIPS → (row, col) indices of the grid cells whose centers fall inside the county."""
     out = {}
@@ -71,9 +61,9 @@ def county_cells(geoms: dict[str, dict], x: np.ndarray, y: np.ndarray) -> dict[s
                     ri = np.nonzero((y >= ry.min()) & (y <= ry.max()))[0]
                     RR, CC = np.meshgrid(ri, ci, indexing="ij")
                     RR, CC = RR.ravel(), CC.ravel()
-                    keep = _inside(x[CC], y[RR], rx, ry)
+                    keep = inside_ring(x[CC], y[RR], rx, ry)
                 else:                                   # a hole
-                    keep &= ~_inside(x[CC], y[RR], rx, ry)
+                    keep &= ~inside_ring(x[CC], y[RR], rx, ry)
             rows_all.append(RR[keep])
             cols_all.append(CC[keep])
         out[fips] = (np.concatenate(rows_all), np.concatenate(cols_all))

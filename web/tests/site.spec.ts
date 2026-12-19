@@ -694,3 +694,28 @@ test("the drought archive restores a dated map, then returns to current conditio
   await expect(slider).toBeHidden();
   expect(await map.locator("a").evaluateAll(nodes => nodes.map(n => n.getAttribute("aria-label")))).toEqual(current);
 });
+
+test("soil station map and depth readings stay in sync", async ({ page }) => {
+  const { texas, counties } = loadLatest();
+  const sites = texas.soil ?? [];
+  await page.goto("");
+  const picker = page.locator("#soil-station");
+  await expect(picker.locator("option")).toHaveCount(sites.length);
+  if (!sites.length) return;
+  const dots = page.locator(".soil circle[data-index]");
+  await expect(dots).toHaveCount(sites.length);
+  await picker.selectOption({ index: sites.length - 1 });
+  await expect(page.locator(".soil .ring")).toHaveAttribute("cx", (await dots.last().getAttribute("cx"))!);
+  await dots.first().dispatchEvent("click");
+  await expect(picker).toHaveJSProperty("selectedIndex", 0);
+  const label = await picker.locator("option").first().textContent();
+  const first = sites.find(s => label === counties[s.fips].name + " County · " + s.name)!;
+  const reading = first.profile.find(r => r.cm === 10)?.moisture;
+  await expect(page.locator(".soil tbody tr").nth(1).locator("td").first())
+    .toHaveText(reading == null ? "—" : reading.toFixed(1) + "%");
+  expect(await page.locator(".soil").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const slug = counties[first.fips].district;
+  await page.goto("district/" + slug + "/");
+  await expect(picker.locator("option")).toHaveCount(sites.filter(s => counties[s.fips].district === slug).length);
+  await expect(page.locator(".soil tbody tr")).toHaveCount(4);
+});
