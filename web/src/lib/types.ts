@@ -185,6 +185,7 @@ export interface DistrictAnnual {
 }
 
 export interface Latest {
+  map_history?: string[];
   generated_at: string;
   asof: string;
   region: { id: string; name: string };

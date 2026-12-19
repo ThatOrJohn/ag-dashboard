@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 
 from . import annual_build as ab
-from . import harvest, headline, normals, store, stories, water
+from . import harvest, headline, map_history, normals, store, stories, water
 from .adapters import texmesonet
 from .adapters.ams import SHEEP_GOAT_SERIES
 from .config import SITE_OUT, Region
@@ -655,6 +655,8 @@ def build(region: Region, asof: date | None = None, failures: list[str] | None =
 
     out = SITE_OUT / region.id
     (out / "districts").mkdir(parents=True, exist_ok=True)
+    latest["map_history"] = map_history.write(out, list(counties), w if drought_ok else None,
+                                              nc if rain_ok else None, nm, rap_use, county_idx)
     (out / "latest.json").write_text(json.dumps(latest, separators=(",", ":")))
     story_data = stories.site_data(
         region, w_all, nass, drought_ok=drought_ok, nass_ok=nass_ok, fresh=fresh,

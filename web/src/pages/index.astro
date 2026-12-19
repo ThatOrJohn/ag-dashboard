@@ -75,7 +75,7 @@ const pests = [
       <a class="district-jump" href="#districts-h">Compare Texas districts</a>
       {!!tx.soil?.length && <a class="district-jump" href="#soil-h">Soil station map</a>}
     </div>
-    <DroughtMap layers={mapLayers(L,annual)} sourceDate={day(S.usdm.as_of)} counties={L.counties} showDrought={!S.usdm.stale} title="Texas counties" link={(f) => {
+    <DroughtMap histories={L.map_history} layers={mapLayers(L,annual)} sourceDate={day(S.usdm.as_of)} counties={L.counties} showDrought={!S.usdm.stale} title="Texas counties" link={(f) => {
       const d = L.counties[f]?.district;
       return d ? href(`county/${f}/`) : null;
     }} labels={L.districts.map((d) => ({ text: d.name, fips: fipsOf(d.slug) }))} />

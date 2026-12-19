@@ -6,6 +6,8 @@ USDA ARS". Missing means "not published", never zero.
 """
 from __future__ import annotations
 
+from bisect import bisect_right
+
 import pandas as pd
 
 CROPS = {"corn": "yield_bu_ac", "sorghum": "yield_bu_ac", "cotton": "yield_lb_ac", "wheat": "yield_bu_ac"}
@@ -63,6 +65,29 @@ def nass_county_card(idx: dict, fips: str) -> dict:
     return out
 
 
+def forage_series(prod: pd.DataFrame, dates) -> dict:
+    """Compare cumulative production through the same calendar day in each preceding year."""
+    years = {}
+    for year, group in prod.sort_values("date").groupby(prod["date"].dt.year):
+        days = [d.month * 100 + d.day for d in group["date"]]
+        years[year] = (days, group["value"].cumsum().tolist())
+
+    def through(year, day):
+        days, totals = years.get(year, ([], []))
+        i = bisect_right(days, day)
+        return totals[i - 1] if i else 0
+
+    result = {}
+    for date in dates:
+        day = date.month * 100 + date.day
+        ytd = through(date.year, day)
+        past = [v for y in range(date.year - 10, date.year) if (v := through(y, day)) > 0]
+        normal = sum(past) / len(past) if len(past) >= 8 else None
+        result[date] = {"through": date.date().isoformat(), "ytd_lb_ac": _r(ytd),
+                        "normal_lb_ac": _r(normal), "pct_of_normal": _r(100 * ytd / normal) if normal else None}
+    return result
+
+
 def rap_card(rap: pd.DataFrame, fips: str, asof: pd.Timestamp) -> dict | None:
     g = rap[rap["geo"] == fips]
     if g.empty:
@@ -79,15 +104,7 @@ def rap_card(rap: pd.DataFrame, fips: str, asof: pd.Timestamp) -> dict | None:
     prod = g[g["var"] == "prod:her_lb_ac"]
     if not prod.empty:
         latest = prod["date"].max()
-        y = latest.year
-        ytd = prod[prod["date"].dt.year == y]["value"].sum()
-        # Same calendar date in earlier years (not day-of-year, which shifts a day in leap years).
-        past = [prod[(prod["date"].dt.year == yy) & (prod["date"] <= latest - pd.DateOffset(years=y - yy))]["value"].sum()
-                for yy in range(y - 10, y)]
-        past = [p for p in past if p > 0]
-        normal = sum(past) / len(past) if len(past) >= 8 else None
-        out["production"] = {"through": latest.date().isoformat(), "ytd_lb_ac": _r(ytd),
-                             "normal_lb_ac": _r(normal), "pct_of_normal": _r(100 * ytd / normal) if normal else None}
+        out["production"] = forage_series(prod, [latest])[latest]
     return out or None
 
 

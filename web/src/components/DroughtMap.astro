@@ -3,12 +3,13 @@
 // D4 also get hatching so the worst categories read without color. A table or list beside the map carries
 // the same facts for screen readers and small screens.
 import type { CountyCard } from "../lib/types";
-import { category, categoryName } from "../lib/format";
-import { loadStoryData } from "../lib/data";
+import { category, categoryName, href } from "../lib/format";
+import { loadStoryData, REGION } from "../lib/data";
 import { countyPaths, placeLabels } from "../lib/geo";
 
 import type { mapLayers } from "../lib/layers";
 interface Props {
+  histories?: string[];
   layers?: ReturnType<typeof mapLayers>;
   sourceDate?: string;
   counties: Record<string, CountyCard>;
@@ -40,20 +41,37 @@ const historyData = Astro.props.layers && hasDrought ? loadStoryData().drought :
 const hasMissing = hasDrought && shapes.some((s) => !counties[s.fips]?.drought);
 ---
 <section class="county-map" aria-labelledby="county-map-h">
-<h2 id="county-map-h">{hasDrought ? "County drought map" : "County map"}</h2>
-{Astro.props.layers && <div class="layers" hidden data-layers={JSON.stringify(Astro.props.layers)}>
-  <label>Layer <select aria-label="Map layer">
-    <option value="drought">Drought</option>
-    {Astro.props.layers.map(l=><option value={l.id}>{l.name}</option>)}
-  </select></label>
-  {historyData?.counties && historyData.weeks.length>1 && <button type="button" id="replay" aria-expanded="false" aria-controls="timeline">History</button>}
-  <button type="button" id="expand" aria-pressed="false">Expand</button>
-</div>}
-{historyData?.counties && <div id="timeline" hidden data-history={JSON.stringify({counties:historyData.counties,weeks:historyData.weeks.map(({date,map})=>({date,map}))})}>
-  <button type="button">Play</button>
-  <input aria-label="Weekly drought map" type="range" min="0" max={historyData.weeks.length-1} value={historyData.weeks.length-1}/>
-  <output></output>
-</div>}
+<div class="map-heading">
+  <h2 id="county-map-h">{Astro.props.layers ? "Texas county map" : hasDrought ? "County drought map" : "County map"}</h2>
+  {Astro.props.layers && <button type="button" id="expand" hidden aria-pressed="false">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>
+    <span>Expand</span>
+  </button>}
+</div>
+{Astro.props.layers && <>
+  <div class="layers" hidden data-layers={JSON.stringify(Astro.props.layers)}
+       data-histories={JSON.stringify(Astro.props.histories ?? [])} data-base={href(`data/${REGION}/map-`)}>
+    <label><span>Layer</span><select aria-label="Map layer">
+      <option value="drought">{hasDrought ? "Drought" : "County map"}</option>
+      {Astro.props.layers.map(l=><option value={l.id}>{l.name}</option>)}
+    </select></label>
+    <button type="button" id="replay" hidden aria-expanded="false" aria-controls="timeline">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></svg>
+      History
+    </button>
+  </div>
+  <div id="timeline" hidden data-history={historyData?.counties && historyData.weeks.length>1 ? JSON.stringify({counties:historyData.counties,frames:historyData.weeks.map(({date,map})=>({date,map}))}) : undefined}>
+    <div class="transport">
+      <button type="button" id="play"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></svg><span>Play</span></button>
+      <button type="button" id="previous" aria-label="Previous map"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+      <output for="map-date"></output>
+      <button type="button" id="next" aria-label="Next map"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+    <input id="map-date" aria-label="Map date" type="range" min="0"/>
+    <div class="extent"><span></span><span></span></div>
+  </div>
+  <div class="map-status" role="status"></div>
+</>}
 <p class="map-guide muted">Select a county for its details.</p>
 <svg class="map" viewBox={`0 0 ${width} ${height}`} role="group" aria-label={hasDrought ? `${title} by drought category` : title}>
   <defs>
@@ -118,11 +136,34 @@ const hasMissing = hasDrought && shapes.some((s) => !counties[s.fips]?.drought);
 <style>
   .county-map:has(.layers) { background:linear-gradient(150deg,var(--paper-2),var(--paper) 67%); }
   .county-map:has(.layers) h2 { font-size:1.4rem; }
-  #timeline:not([hidden]) { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; margin:.5rem 0; }
-  #timeline input { min-width:4rem; flex:1; }
-  #timeline output { font-size:.85rem; }
-  .layers:not([hidden]) { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.3rem; margin:.4rem 0; }
-  select,button { background:var(--paper); color:var(--ink); font:inherit; border:1px solid var(--rule); padding:.45rem; border-radius:6px; cursor:pointer; }
+  .map-heading, .layers:not([hidden]), .transport, .extent, .layers label { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+  .layers:not([hidden]) { margin:.65rem 0; }
+  .layers label { flex:1; min-width:0; font-size:.88rem; color:var(--ink-2); }
+  select,button { background:var(--paper); color:var(--ink); font:inherit; font-size:.9rem; font-weight:600; border:1px solid var(--rule); min-height:42px; padding:.4rem .7rem; border-radius:8px; cursor:pointer; }
+  select { flex:1; min-width:0; }
+  button:not([hidden]) { display:inline-flex; align-items:center; justify-content:center; gap:.35rem; }
+  button svg { width:1.1rem; height:1.1rem; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  #expand { color:var(--accent-ink); border-color:transparent; background:transparent; }
+  #replay { color:var(--accent-ink); background:var(--accent-tint); border-color:transparent; }
+  button:enabled:hover, #expand:hover, #replay:hover, select:hover { border-color:var(--accent); }
+  #replay[aria-expanded=true], #play { color:var(--paper); background:var(--accent-ink); }
+  #timeline { margin:.5rem 0; padding:.65rem; border:1px solid var(--rule); background:var(--paper); border-radius:10px; }
+  #timeline input { display:block; width:100%; margin:0; height:32px; accent-color:var(--accent); cursor:pointer; }
+  #timeline output { font-size:.88rem; font-weight:600; text-align:center; font-variant-numeric:tabular-nums; }
+  .transport { gap:.2rem; }
+  .transport button { min-width:40px; padding:.3rem; }
+  #play { min-width:5.2rem; }
+  button:disabled { opacity:.38; cursor:default; }
+  .extent, .map-status { font-size:.78rem; color:var(--ink-2); }
+  .county-map:has(.layers) { container-type:inline-size; }
+  @container (max-width:350px) {
+    .layers label span, #play svg { display:none; }
+    #play { min-width:3.6rem; }
+    #timeline { padding:.4rem; }
+    #timeline output { font-size:.8rem; }
+    select, button { padding:.35rem; font-size:.85rem; }
+  }
+  .expanded .map-heading, .expanded .layers, .expanded #timeline, .expanded .map-guide, .expanded .original-key, .expanded .layer-key { max-width:52rem; margin-inline:auto; }
   .dlegend .missing[hidden] { display:none; }
   .map .hatch { pointer-events:none; }
   .thematic .hatch { display:none; }
@@ -130,7 +171,22 @@ const hasMissing = hasDrought && shapes.some((s) => !counties[s.fips]?.drought);
   :global(body.map-open) { overflow:hidden; }
   .expanded .map { width:min(100%, 78svh); }
   @media(min-width:801px) { .county-map:has(.layers) .map { width:min(100%,clamp(16rem,100svh - 22rem,35rem)); } .county-map.expanded:has(.layers) .map { width:min(100%,75svh); } }
-  @media(max-width:400px) { .layers { font-size:.88rem; } }
+  @media(min-width:960px) {
+    .county-map.expanded:has(.layers) {
+      display:grid;
+      grid-template-columns:minmax(19rem, 23rem) minmax(0, 1fr);
+      grid-template-rows:auto auto auto auto auto auto 1fr;
+      align-content:start;
+      column-gap:2rem;
+      padding:clamp(1.5rem, 3vw, 3rem);
+    }
+    .county-map.expanded:has(.layers) > :not(.map) { grid-column:1; margin-inline:0; }
+    .county-map.expanded:has(.layers) .map { grid-column:2; grid-row:1 / -1; align-self:center; width:min(100%, 94svh); margin-block:0; }
+    .expanded #timeline { width:100%; }
+    .expanded .layers label span { display:none; }
+    .expanded .map-guide { margin-block:1rem; }
+    .expanded #expand { flex-shrink:0; }
+  }
 
   .county-map {
     min-width: 0;

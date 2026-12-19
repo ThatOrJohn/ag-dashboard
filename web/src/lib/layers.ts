@@ -15,6 +15,23 @@ function amount(v?: number) {
     ? null
     : { bin: v === 0 ? 0 : v < 0.25 ? 1 : v < 0.5 ? 2 : v < 1 ? 3 : 4, text: inches(v) };
 }
+/** Keep legend bins and county readouts identical for live and archived observations. */
+export function mapValue(id: string, v: number, date: string) {
+  if (id === "rain") return amount(v)!;
+  if (id === "change") return {
+    bin: v <= -10 ? 0 : v < 0 ? 1 : v === 0 ? 2 : v < 10 ? 3 : 4,
+    text: change(v, 0),
+  };
+  if (id === "normal" || id === "forage") return {
+    bin: v < 50 ? 0 : v < 90 ? 1 : v <= 110 ? 2 : v < 150 ? 3 : 4,
+    text: pct(v) + " of normal" + (id === "forage" ? " through " + day(date) : ""),
+  };
+  return {
+    bin: v === 0 ? 0 : v < 10000 ? 1 : v < 50000 ? 2 : v < 100000 ? 3 : 4,
+    text: num(v) + " acres in " + date,
+  };
+}
+
 interface Layer {
   id: string;
   name: string;
@@ -39,10 +56,7 @@ export function mapLayers(
       value: (c) => {
         if (s.usdm.stale || !c.drought || !c.drought_week_ago) return null;
         const v = Math.round(c.drought.d1 - c.drought_week_ago.d1);
-        return {
-          bin: v <= -10 ? 0 : v < 0 ? 1 : v === 0 ? 2 : v < 10 ? 3 : 4,
-          text: change(c.drought.d1, c.drought_week_ago.d1),
-        };
+        return mapValue("change", v, "");
       },
     },
     {
@@ -62,7 +76,7 @@ export function mapLayers(
         const v = c.rain_vs_normal?.pct;
         return s.nclimgrid.stale || v == null
           ? null
-          : { bin: v < 50 ? 0 : v < 90 ? 1 : v <= 110 ? 2 : v < 150 ? 3 : 4, text: pct(v) + " of normal" };
+          : mapValue("normal", v, "");
       },
     },
     {
@@ -95,10 +109,7 @@ export function mapLayers(
         const v = prod?.pct_of_normal;
         return s.rap?.stale || !prod || v == null
           ? null
-          : {
-              bin: v < 50 ? 0 : v < 90 ? 1 : v <= 110 ? 2 : v < 150 ? 3 : 4,
-              text: pct(v) + " of normal through " + day(prod.through),
-            };
+          : mapValue("forage", v, prod.through);
       },
     },
     ...(["cotton", "corn", "wheat", "sorghum"] as const).map((crop): Layer => {
@@ -114,10 +125,7 @@ export function mapLayers(
           const v = estimate?.planted_acres;
           return s.nass_county?.stale || estimate?.year !== year || v == null
             ? null
-            : {
-                bin: v === 0 ? 0 : v < 10000 ? 1 : v < 50000 ? 2 : v < 100000 ? 3 : 4,
-                text: num(v) + " acres in " + year,
-              };
+            : mapValue(crop, estimate.planted_acres, String(year));
         },
       };
     }),

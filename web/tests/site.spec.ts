@@ -649,6 +649,7 @@ test("map layers survive reload and expand with keyboard dismissal",async({page}
     await expect(page).toHaveURL(new RegExp("layer="+id));
     await page.reload();
     await expect(select).toHaveValue(id);
+    await expect(page.locator("#replay")).toBeVisible({visible:loadLatest().map_history?.includes(id) ?? false});
     await expect(link).toHaveAttribute("aria-label",/^Bell County: /);
     await expect(page.locator(".layer-key")).toBeVisible();
   }
@@ -676,10 +677,63 @@ test("district sorting and gross calf value",async({page})=>{
   await expect(card.locator("output")).toContainText("Enter whole head");
 });
 
+test("map history follows the selected layer, date and expanded view", async ({ page }) => {
+  const ids = loadLatest().map_history ?? [];
+  test.skip(!ids.length, "No additional archives in this snapshot");
+  await page.goto("");
+  const select = page.getByLabel("Map layer");
+  const slider = page.locator("#map-date");
+  const history = page.locator("#replay");
+  const labels = () => page.locator("svg.map a").evaluateAll(nodes => nodes.map(n => n.getAttribute("aria-label")));
+  for (const id of ids) {
+    await select.selectOption(id);
+    const current = await labels();
+    await history.click();
+    await expect(slider).toBeVisible();
+    await expect(select).toHaveValue(id);
+    await expect(page.locator("#next")).toBeDisabled();
+    await slider.press("Home");
+    await expect(page.locator("#previous")).toBeDisabled();
+    await expect(page).toHaveURL(/date=\d{4}/);
+    const first = await labels();
+    const date = await slider.getAttribute("aria-valuetext");
+    await page.reload();
+    await expect(slider).toHaveValue("0");
+    await expect(slider).toHaveAttribute("aria-valuetext", date!);
+    expect(await labels()).toEqual(first);
+    await page.locator("#next").click();
+    await expect(slider).toHaveValue("1");
+    await page.locator("#expand").click();
+    await expect(slider).toHaveValue("1");
+    await page.keyboard.press("Escape");
+    await page.locator("#previous").click();
+    await expect(slider).toHaveValue("0");
+    await history.click();
+    await expect(slider).toBeHidden();
+    await expect(page).not.toHaveURL(/date=/);
+    expect(await labels()).toEqual(current);
+  }
+});
+
+test("an archive request failure leaves the current layer available for retry", async ({ page }) => {
+  const id = loadLatest().map_history?.[0];
+  test.skip(!id, "No additional archives in this snapshot");
+  if (!id) return;
+  await page.route(`**/map-${id}.json`, route => route.abort(), { times: 1 });
+  await page.goto(`?layer=${id}`);
+  await page.locator("#replay").click();
+  await expect(page.locator(".map-status")).toContainText("try again");
+  await expect(page.getByLabel("Map layer")).toHaveValue(id);
+  await expect(page.locator("#timeline")).toBeHidden();
+  await page.locator("#replay").click();
+  await expect(page.locator("#timeline")).toBeVisible();
+  await expect(page.locator(".map-status")).toBeEmpty();
+});
+
 test("the drought archive restores a dated map, then returns to current conditions", async ({page}) => {
   await page.goto("");
   const history = page.getByRole("button", {name:"History",exact:true});
-  test.skip(!await history.count(), "No historical maps in this snapshot");
+  test.skip(!await page.locator("#timeline").getAttribute("data-history"), "No historical maps in this snapshot");
   const map = page.locator("svg.map");
   const current = await map.locator("a").evaluateAll(nodes => nodes.map(n => n.getAttribute("aria-label")));
   await history.click();
@@ -690,6 +744,17 @@ test("the drought archive restores a dated map, then returns to current conditio
   await expect(slider).toHaveValue("0");
   await page.getByRole("button", {name:"Play",exact:true}).click();
   await expect(slider).not.toHaveValue("0");
+  const select = page.getByLabel("Map layer");
+  if (await select.locator("option").count() > 1) {
+    await select.selectOption({ index: 1 });
+    await expect(page.locator("#replay")).toHaveAttribute("aria-expanded", "false");
+    await expect(slider).toBeHidden();
+    await expect(page).not.toHaveURL(/week=/);
+    await select.selectOption("drought");
+    await expect(history).toHaveAttribute("aria-expanded", "false");
+    await history.click();
+    await expect(slider).toBeVisible();
+  }
   await history.click();
   await expect(slider).toBeHidden();
   expect(await map.locator("a").evaluateAll(nodes => nodes.map(n => n.getAttribute("aria-label")))).toEqual(current);
