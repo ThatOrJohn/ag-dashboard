@@ -1,0 +1,139 @@
+---
+import type { Latest } from "../lib/types";
+import type { mapLayers } from "../lib/layers";
+import { category } from "../lib/format";
+
+interface Props {
+  latest: Latest;
+  layers: ReturnType<typeof mapLayers>;
+}
+const { latest, layers } = Astro.props;
+const districts = new Map(latest.districts.map(d => [d.slug, d.name]));
+const available = new Map(layers.map(layer => [layer.id, layer.values]));
+const crops = ["cotton", "corn", "sorghum", "wheat"].filter(id => available.has(id));
+const drought = !latest.sources.usdm.stale && Object.values(latest.counties).some(c => c.drought);
+const bands = ["below-normal", "normal", "above-normal"];
+const filters = [
+  { id: "district", label: "Agricultural district", values: [...districts.values()].sort() },
+  { id: "drought", label: "Map category", values: drought ? ["none", "D0", "D1", "D2", "D3", "D4"] : [] },
+  { id: "burnban", label: "Reported burn ban", values: available.has("bans") ? ["yes", "no"] : [] },
+  { id: "rain", label: "30-day rain · normal is 90–110%", values: available.has("normal") ? bands : [] },
+  { id: "forage", label: "Forage · normal is 90–110%", values: available.has("forage") ? bands : [] },
+  { id: "crop", label: "Published planted acres above zero", values: crops },
+].filter(f => f.values.length);
+
+// Use the layer bins so unavailable observations never match, even for negative answers.
+const tags = Object.fromEntries(Object.entries(latest.counties).map(([fips, county]) => {
+  const values = [`district:${districts.get(county.district)}`];
+  if (drought && county.drought) {
+    const level = category(county.drought);
+    values.push(level < 0 ? "drought:none" : `drought:D${level}`);
+  }
+  const ban = available.get("bans")?.[fips];
+  if (ban) values.push(ban.bin ? "burnban:yes" : "burnban:no");
+  for (const id of ["normal", "forage"]) {
+    const observation = available.get(id)?.[fips];
+    if (observation) {
+      const band = bands[Math.sign(observation.bin - 2) + 1];
+      values.push(`${id === "normal" ? "rain" : id}:${band}`);
+    }
+  }
+  for (const crop of crops) {
+    if ((available.get(crop)?.[fips]?.bin ?? 0) > 0) values.push(`crop:${crop}`);
+  }
+  return [fips, values.map(v => v.toLowerCase())];
+}));
+---
+<div id="explore" hidden data-tags={JSON.stringify(tags)}>
+  <rich-input aria-label="Explore counties" placeholder="Explore counties" operators="" combinators="AND" delimiters="">
+    {filters.map(({ id, label, values }) =>
+      <datalist id={id} {...{ label }}>{values.map(value => <option value={value} />)}</datalist>
+    )}
+  </rich-input>
+  <div class="help">Try district:Blacklands or combine filters with AND. Filters use the latest data, even during replay.</div>
+  <div role="status"></div>
+  <details hidden>
+    <summary>View matching counties</summary>
+    <div class="matches"></div>
+  </details>
+</div>
+<script>
+  import "rich-input";
+
+  type Token = { type: string; raw: string; keywordLower: string; innerValue: string; isClosed: boolean };
+  type Search = HTMLElement & { getParsedQuery(): { tokens: Token[] } };
+  const panel = document.querySelector<HTMLElement>("#explore")!;
+  const field = panel.querySelector<Search>("rich-input")!;
+  const status = panel.querySelector<HTMLElement>('[role="status"]')!;
+  const details = panel.querySelector("details")!;
+  const list = panel.querySelector<HTMLElement>(".matches")!;
+  const tags: Record<string, string[]> = JSON.parse(panel.dataset.tags!);
+  const options = new Set([...field.querySelectorAll("option")].map(o =>
+    (o.parentElement!.id + ":" + o.value).toLowerCase()));
+  const counties = [...panel.closest("section")!.querySelectorAll<SVGAElement>("svg.map a[data-fips]")].map(node => {
+    const link = document.createElement("a");
+    link.href = node.getAttribute("href")!;
+    link.textContent = node.dataset.name!;
+    return { node, link, name: link.textContent.toLowerCase(), values: tags[node.dataset.fips!] };
+  }).sort((a,b) => a.name.localeCompare(b.name));
+
+  function update() {
+    const terms = field.getParsedQuery().tokens.filter(t => t.type !== "whitespace");
+    const filters: string[] = [];
+    const words: string[] = [];
+    let error = "";
+    for (const [i, term] of terms.entries()) {
+      if (term.type === "keyword") {
+        const filter = term.keywordLower + ":" + term.innerValue.toLowerCase();
+        if (!term.isClosed || !options.has(filter)) error = "Choose a filter and value from the suggestions.";
+        filters.push(filter);
+      } else if (term.type === "combinator") {
+        if (!i || !terms[i+1] || terms[i-1].type === "combinator") error = "Use AND between two terms.";
+      } else words.push(term.raw.toLowerCase());
+    }
+
+    const matches = counties.filter(({ node, name, values }) => {
+      const match = words.every(w => name.includes(w)) && filters.every(f => values.includes(f));
+      node.classList.toggle("dimmed", !error && !match);
+      return match;
+    });
+    panel.classList.toggle("filtered", !error && matches.length < counties.length);
+    status.textContent = error || (terms.length ? `${matches.length} of ${counties.length} counties match` : "");
+    details.hidden = !!error || !terms.length || !matches.length;
+    if (details.hidden) details.open = false;
+    list.replaceChildren(...(details.hidden ? [] : matches.map(m => m.link)));
+    panel.classList.toggle("active", !!terms.length);
+  }
+  // rich-input emits its own event alongside the native input event.
+  field.addEventListener("input", event => {
+    if (event.composedPath()[0] === field) update();
+  });
+  panel.hidden = false;
+</script>
+<style>
+  #explore { margin:.5rem auto 0; width:100%; max-width:52rem; color:var(--ink-2); font-size:.875rem; }
+  rich-input {
+    display:block;
+    --ri-input-bg:var(--paper); --ri-input-border:var(--rule); --ri-input-color:var(--ink);
+    --ri-primary:var(--accent); --ri-focus-ring:var(--accent-tint);
+    --ri-icon-color:var(--accent-ink); --ri-placeholder-color:var(--ink-2);
+    --ri-popover-bg:var(--paper); --ri-popover-border:var(--rule);
+    --ri-header-bg:var(--paper-2); --ri-header-color:var(--ink-2);
+    --ri-item-active-bg:var(--accent-tint); --ri-item-selected-bg:var(--paper-2);
+    --ri-item-title-color:var(--ink); --ri-item-desc-color:var(--ink-2);
+    --ri-keyword-color:var(--accent-ink); --ri-combinator-color:var(--green-ink);
+  }
+  rich-input::part(input) { font-size:1rem; }
+  rich-input::part(popover) { font-family:inherit; min-width:min(17rem,90vw); max-width:90vw; }
+  .help { margin:.4rem 0; }
+  #explore:not(.active):not(:focus-within) .help { display:none; }
+  [role=status] { font-weight:600; }
+  summary { cursor:pointer; color:var(--accent-ink); padding:.25rem 0; }
+  .matches { display:grid; grid-template-columns:repeat(auto-fit,minmax(9rem,1fr)); max-height:9rem; overflow:auto; }
+  .matches :global(a) { padding:.4rem; }
+  #explore.filtered ~ :global(svg.map a:not(.dimmed,:hover,:focus) .county) {
+    stroke:var(--accent-ink);
+    stroke-width:1.5;
+  }
+  #explore ~ :global(svg.map a.dimmed:not(:hover,:focus)) { opacity:.14; }
+</style>

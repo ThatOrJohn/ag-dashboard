@@ -38,6 +38,7 @@ if (controls) {
   }
   const range = timeline.querySelector("input")!;
   const play = timeline.querySelector<HTMLButtonElement>("#play")!;
+  const speed = timeline.querySelector<HTMLSelectElement>("#map-speed")!;
   const previous = timeline.querySelector<HTMLButtonElement>("#previous")!;
   const next = timeline.querySelector<HTMLButtonElement>("#next")!;
   let archive: Archive | undefined;
@@ -206,16 +207,23 @@ if (controls) {
   previous.onclick = () => move(-1);
   next.onclick = () => move(1);
   range.oninput = () => move(0);
+  function schedulePlayback() {
+    clearInterval(timer);
+    timer = window.setInterval(() => {
+      range.stepUp();
+      refresh();
+      if (range.value === range.max) pause();
+    }, 800 / Number(speed.value));
+  }
+  speed.onchange = () => {
+    if (timer !== undefined) schedulePlayback();
+  };
   play.onclick = () => {
     if (timer !== undefined) return pause();
     if (range.value === range.max) range.value = "0";
     refresh();
     playing(true);
-    timer = window.setInterval(() => {
-      range.stepUp();
-      refresh();
-      if (range.value === range.max) pause();
-    }, 800);
+    schedulePlayback();
   };
   window.addEventListener("pagehide", pause);
   const expand = root.querySelector<HTMLButtonElement>("#expand")!;
@@ -233,7 +241,7 @@ if (controls) {
     expand.focus();
   };
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && root.classList.contains("expanded")) expand.click();
+    if (!e.defaultPrevented && e.key === "Escape" && root.classList.contains("expanded")) expand.click();
   });
   controls.hidden = false;
   show();

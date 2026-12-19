@@ -11,6 +11,7 @@ import AsOf from "../components/AsOf.astro";
 import CropCard from "../components/CropCard.astro";
 import Conditions from "../components/Conditions.astro";
 import DroughtBar from "../components/DroughtBar.astro";
+import ExploreCounties from "../components/ExploreCounties.astro";
 import DroughtMap from "../components/DroughtMap.astro";
 import Headline from "../components/Headline.astro";
 import MarketCard from "../components/MarketCard.astro";
@@ -25,6 +26,7 @@ const S = L.sources;
 const tx = L.texas;
 const districts = L.districts.toSorted((a, b) => a.name.localeCompare(b.name, "en"));
 const annual = Object.fromEntries(districts.flatMap(d=>loadDistrict(d.slug).counties.map(c=>[c.fips,c.annual] as const)));
+const layers = mapLayers(L, annual);
 const fipsOf = (slug: string) => Object.entries(L.counties).filter(([, c]) => c.district === slug).map(([f]) => f);
 const statewide = L.markets.filter((m) => m.scope === "statewide");
 const anyStale = Object.entries(S).some(([key, source]) => !["texmesonet", "screwworm", "boll_weevil", "twdb_groundwater", "usgs_streamflow"].includes(key) && source.stale);
@@ -75,10 +77,12 @@ const pests = [
       <a class="district-jump" href="#districts-h">Compare Texas districts</a>
       {!!tx.soil?.length && <a class="district-jump" href="#soil-h">Soil station map</a>}
     </div>
-    <DroughtMap histories={L.map_history} layers={mapLayers(L,annual)} sourceDate={day(S.usdm.as_of)} counties={L.counties} showDrought={!S.usdm.stale} title="Texas counties" link={(f) => {
+    <DroughtMap histories={L.map_history} layers={layers} sourceDate={day(S.usdm.as_of)} counties={L.counties} showDrought={!S.usdm.stale} title="Texas counties" link={(f) => {
       const d = L.counties[f]?.district;
       return d ? href(`county/${f}/`) : null;
-    }} labels={L.districts.map((d) => ({ text: d.name, fips: fipsOf(d.slug) }))} />
+    }} labels={L.districts.map((d) => ({ text: d.name, fips: fipsOf(d.slug) }))}>
+      <ExploreCounties latest={L} layers={layers} />
+    </DroughtMap>
   </div>
 
   <Trends/>

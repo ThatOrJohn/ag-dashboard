@@ -784,3 +784,34 @@ test("soil station map and depth readings stay in sync", async ({ page }) => {
   await expect(picker.locator("option")).toHaveCount(sites.filter(s => counties[s.fips].district === slug).length);
   await expect(page.locator(".soil tbody tr")).toHaveCount(4);
 });
+
+test("map history changes speed without moving the scrubber or starting paused playback", async ({ page }) => {
+  const id = loadLatest().map_history?.[0];
+  test.skip(!id, "No additional archives in this snapshot");
+  await page.clock.install({ time: new Date("2026-06-01T12:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-06-01T12:00:01Z"));
+  await page.goto(`?layer=${id}`);
+  await page.locator("#replay").click();
+  const speed = page.getByLabel("Playback speed");
+  const slider = page.locator("#map-date");
+  await expect(slider).toBeVisible();
+  await expect(speed).toHaveValue("1");
+  await slider.press("Home");
+  await speed.selectOption("0.5");
+  await page.clock.runFor(1600);
+  await expect(slider).toHaveValue("0");
+  await page.locator("#play").click();
+  await page.clock.runFor(1000);
+  await expect(slider).toHaveValue("0");
+  await speed.selectOption("2");
+  await page.clock.runFor(399);
+  await expect(slider).toHaveValue("0");
+  await page.clock.runFor(1);
+  await expect(slider).toHaveValue("1");
+  await page.getByLabel("Map layer").selectOption("drought");
+  await expect(speed).toBeHidden();
+  await page.getByLabel("Map layer").selectOption(id!);
+  await page.locator("#replay").click();
+  await expect(speed).toHaveValue("2");
+  await expect(page.locator("#play")).toHaveText("Play");
+});
