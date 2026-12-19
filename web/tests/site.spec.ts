@@ -90,7 +90,9 @@ test("the county map and conditions share the first desktop view", async ({ page
     await page.goto(path);
     await page.evaluate(() => document.fonts.ready);
     const overview = page.locator(".overview");
-    const map = overview.getByRole("region", { name: /County (drought )?map/ });
+    const map = overview.getByRole("region", {
+      name: path ? /^County (drought )?map$/ : /^Texas county map$/,
+    });
     const heading = overview.getByRole("heading", { level: 1 });
     await expect(map).toBeVisible();
     const mapBox = (await map.boundingBox())!;

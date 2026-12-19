@@ -183,7 +183,7 @@ const hasMissing = hasDrought && shapes.some((s) => !counties[s.fips]?.drought);
   .expanded { position:fixed; inset:0; z-index:10; background:var(--paper); overflow:auto; }
   :global(body.map-open) { overflow:hidden; }
   .expanded .map { width:min(100%, 78svh); }
-  @media(min-width:801px) { .county-map:has(.layers) .map { width:min(100%,clamp(16rem,100svh - 22rem,35rem)); } .county-map.expanded:has(.layers) .map { width:min(100%,75svh); } }
+  @media(min-width:801px) { .county-map:has(.layers) .map { width:min(100%,clamp(16rem,100svh - 26rem,35rem)); } .county-map.expanded:has(.layers) .map { width:min(100%,75svh); } }
   @media(min-width:960px) {
     .county-map.expanded:has(.layers) {
       display:grid;
