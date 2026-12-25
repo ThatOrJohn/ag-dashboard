@@ -54,10 +54,49 @@ test("the weekly flyover holds and zooms between chapters and returns to the ove
   await expect(buttons.nth(1)).toHaveAttribute("aria-pressed", "true");
   await expect(map).not.toHaveAttribute("viewBox", whole!);
   await expect(map.locator("path.selected").first()).toBeAttached();
+  await map.click({ position: { x: 5, y: 5 } });
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  await page.clock.runFor(chapterHoldMs + 1800);
+  await expect(buttons.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await map.click({ position: { x: 5, y: 5 } });
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  await page.clock.runFor(chapterHoldMs);
+  await expect(buttons.nth(2)).toHaveAttribute("aria-pressed", "true");
   await buttons.last().click();
   await page.clock.runFor(1800);   // the longest flight is 1.7 s
   await expect(map).toHaveAttribute("viewBox", whole!);
   await expect(page.getByRole("button", { name: "Replay", exact: true })).toBeVisible();
+});
+
+test("map hints follow playback and numbered stops open their cards", async ({ page }) => {
+  test.skip(!weekly.story, "The snapshot has too few weekly figures");
+  await page.goto(`stories/${weekly.path}/`);
+  const hint = page.locator("[data-map-hint]");
+  await expect(hint).toBeVisible();
+  await expect(hint).toContainText("to play");
+  await page.locator("[data-flyover-map]").click({ position: { x: 5, y: 5 } });
+  await expect(hint).toContainText("to pause, or a number to jump to that stop");
+  const bounds = (await hint.boundingBox())!;
+  const compass = (await page.locator("[data-flyover-frame] .compass").boundingBox())!;
+  expect(bounds.x + bounds.width).toBeLessThan(compass.x);
+  const marker = page.locator('[data-wp="2"] .dot');
+  if (test.info().project.name === "phone") await marker.tap();
+  else await marker.click();
+  await expect(page.locator("[data-flyover-card]").nth(2)).toBeVisible();
+  await expect(page.locator('[data-story-week="2"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(hint).toContainText("to resume");
+});
+
+test("the hint fades during playback and returns on pause", async ({ page }) => {
+  test.skip(!weekly.story, "The snapshot has too few weekly figures");
+  await page.goto(`stories/${weekly.path}/`);
+  const hint = page.locator("[data-map-hint]");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(hint).toHaveCSS("opacity", "1");
+  await expect(hint).toHaveCSS("opacity", "0");
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(hint).toHaveCSS("opacity", "1");
+  await expect(hint).toContainText("to resume");
 });
 
 test("reduced motion cuts directly to the target viewBox", async ({ page }) => {

@@ -147,6 +147,7 @@ const districts = story.series.flatMap(({ slug, name }) => slug ? [{ slug, name 
   const chapters = player.querySelectorAll<HTMLButtonElement>("[data-story-week]");
   const stopCards = player.querySelectorAll<HTMLElement>("[data-flyover-card]");
   const route = player.querySelector<HTMLElement>("[data-flyover-route]");
+  const mapHint = player.querySelector<HTMLElement>("[data-map-hint]");
   const lastFrame = frames.length - 1;
   let frame = 0;
   let timer: number | undefined;
@@ -188,6 +189,10 @@ const districts = story.series.flatMap(({ slug, name }) => slug ? [{ slug, name 
     player.classList.toggle("is-playing", on);
     playText.textContent = on ? "Pause" : frame === lastFrame ? "Replay" : "Play";
     play.classList.toggle("playing", on);
+    if (mapHint) {
+      const action = on ? "pause" : frame === lastFrame ? "replay" : frame ? "resume" : "play";
+      mapHint.textContent = `Click or tap the map to ${action}, or a number to jump to that stop.`;
+    }
   }
 
   function pause() {
@@ -217,7 +222,7 @@ const districts = story.series.flatMap(({ slug, name }) => slug ? [{ slug, name 
     }, chapterFrames.includes(frame) && frame !== 0 ? holdMs : frameMs);
   }
 
-  play.addEventListener("click", () => {
+  function togglePlayback() {
     if (timer !== undefined) {
       pause();
       announce();
@@ -228,12 +233,21 @@ const districts = story.series.flatMap(({ slug, name }) => slug ? [{ slug, name 
     setPlaying(true);
     render(frame);
     schedule();
+  }
+
+  play.addEventListener("click", togglePlayback);
+  player.querySelector("[data-flyover-frame]")?.addEventListener("click", (event) => {
+    const stop = event.target instanceof Element && event.target.closest<SVGGElement>("[data-wp]");
+    if (stop) seek(Number(stop.dataset.wp));
+    else togglePlayback();
   });
   slider.addEventListener("input", () => seek(slider.valueAsNumber));
   chapters.forEach((c) => c.addEventListener("click", () => seek(Number(c.dataset.storyWeek))));
   player.addEventListener("storyseek", (e) => seek((e as CustomEvent<number>).detail));
   if (route) {
     stopCards.forEach((card, i) => { card.hidden = i !== 0; });
+    setPlaying(false);
+    if (mapHint) mapHint.hidden = false;
     player.dataset.ready = "";
     route.hidden = false;
   }
