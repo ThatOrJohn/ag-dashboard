@@ -1,6 +1,6 @@
 import { cdlName, day, inches, num, pct } from "../format";
 import type { DistrictFile, DroughtSummary, Latest, RainVsNormal, SourceKey } from "../types";
-import { chapterHoldMs, type Story, type StoryContext } from "./model";
+import { type Story, type StoryContext } from "./model";
 
 export const weeklyTourSlug = "this-week-flyover";
 export const profileTourSlug = "district-profile";
@@ -243,7 +243,7 @@ function makeFlyover(ctx: StoryContext, profile: boolean, tiles: FlyoverTile[], 
     },
     method: "Map boundaries from the U.S. Census Bureau’s cartographic boundary files.",
     visual: { kind: "flyover", stops },
-    frameMs: chapterHoldMs,
+    frameMs: 4500,
     highlights: [],
     related: ctx.overview,
   };

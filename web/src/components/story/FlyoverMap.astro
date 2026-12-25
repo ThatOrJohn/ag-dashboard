@@ -113,6 +113,68 @@ const r = (n: number) => n.toFixed(1);
       scaleMarks(map.viewBox.baseVal.width, map.viewBox.baseVal.height);
     }).observe(map);
 
+    // Pan in SVG units, keeping the camera center within the overview.
+    let drag: { x: number; y: number; left: number; top: number; scale: number } | undefined;
+    let moved = false;
+    function beginPan(x: number, y: number) {
+      const view = map!.viewBox.baseVal;
+      if (view.width >= boxes[0][2] || map!.classList.contains("flying")) return;
+      drag = { x, y, left: view.x, top: view.y, scale: map!.getScreenCTM()!.a };
+    }
+    function pan(x: number, y: number) {
+      if (!drag) return;
+      const dx = x - drag.x, dy = y - drag.y;
+      if (!moved) {
+        if (Math.hypot(dx, dy) < 5) return;
+        moved = true;
+        player.dispatchEvent(new Event("storypan"));
+        map!.classList.add("dragging");
+      }
+      const [left, top, width, height] = boxes[0];
+      const [, , w, h] = boxes[current];
+      const clamp = (v: number, min: number, span: number) => Math.max(min, Math.min(min + span, v));
+      setView([clamp(drag.left - dx / drag.scale, left - w / 2, width),
+        clamp(drag.top - dy / drag.scale, top - h / 2, height), w, h]);
+    }
+    function endPan() {
+      drag = undefined;
+      map!.classList.remove("dragging");
+    }
+    map.addEventListener("pointerdown", (e) => {
+      moved = false;
+      if (e.pointerType !== "touch" && e.button === 0) beginPan(e.clientX, e.clientY);
+    });
+    map.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "touch" || !drag) return;
+      if (!(e.buttons & 1)) return endPan();
+      pan(e.clientX, e.clientY);
+      if (moved) map.setPointerCapture(e.pointerId);
+    });
+    function endPointerPan(e: PointerEvent) {
+      if (e.pointerType !== "touch") endPan();
+    }
+    map.addEventListener("pointerup", endPointerPan);
+    map.addEventListener("pointercancel", endPointerPan);
+    map.addEventListener("pointerleave", endPointerPan);
+    // Leave one-finger scrolling to the browser. Track the midpoint of two fingers.
+    function touchPan(e: TouchEvent) {
+      if (e.touches.length !== 2) return endPan();
+      const [a, b] = e.touches;
+      if (![a, b].every(t => map!.contains(t.target as Node))) return endPan();
+      const x = (a.clientX + b.clientX) / 2, y = (a.clientY + b.clientY) / 2;
+      if (e.type === "touchstart") beginPan(x, y);
+      if (!drag) return;
+      e.preventDefault();
+      pan(x, y);
+    }
+    map.addEventListener("touchstart", touchPan, { passive: false });
+    map.addEventListener("touchmove", touchPan, { passive: false });
+    map.addEventListener("touchend", endPan);
+    map.addEventListener("touchcancel", endPan);
+    map.addEventListener("click", (e) => {
+      if (moved) e.stopPropagation();
+    }, true);
+
     /** Legs up to `index` are inked; the one being flown (if any) is drawn to `progress`. */
     function inkRoute(index: number, flying?: { leg: number; progress: number }) {
       for (const leg of legs) {
@@ -128,6 +190,7 @@ const r = (n: number) => n.toFixed(1);
       waypoints.forEach((wp) => wp.classList.toggle("current", Number(wp.dataset.wp) === index));
       plane.setAttribute("visibility", "hidden");
       map!.classList.remove("flying");
+      map!.classList.toggle("zoomed", boxes[index][2] < boxes[0][2]);
       inkRoute(index);
     }
 
@@ -150,6 +213,7 @@ const r = (n: number) => n.toFixed(1);
 
     reduced.addEventListener("change", ({ matches }) => {
       if (!matches) return;
+      endPan();
       cancelAnimationFrame(animation);
       setView(boxes[current]);
       arrive(current);
@@ -158,6 +222,7 @@ const r = (n: number) => n.toFixed(1);
     player.addEventListener("storyframe", (event) => {
       const { index } = (event as CustomEvent<{ index: number }>).detail;
       if (index === current) return;
+      endPan();
       cancelAnimationFrame(animation);
       // Entrance animations run only once the reader has moved, so the first stop is fully drawn on load.
       (player as HTMLElement).dataset.moved = "";
@@ -232,6 +297,9 @@ const r = (n: number) => n.toFixed(1);
     width: 100%;
     height: 100%;
   }
+  .flyover-map.zoomed:not(.flying) { cursor: grab; user-select: none; }
+  .flyover-map.zoomed .wp { cursor: pointer; }
+  .flyover-map.zoomed.dragging { cursor: grabbing; }
   .grid, .county, .border, .spot { vector-effect: non-scaling-stroke; }
   .grid { fill: none; stroke: var(--rule); stroke-width: .6; opacity: .55; }
   .grid.fine { opacity: .3; }

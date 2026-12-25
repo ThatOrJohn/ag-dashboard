@@ -30,7 +30,7 @@ const frames = story.frames.map(({ label, date, caption, values }) => ({
   label, date, c: captions.indexOf(caption), text: values.map((v, i) => formatStoryValue(v, story.series[i].unit)),
 }));
 const config = {
-  frames, captions, names: story.series.map(({ name }) => name), frameMs: story.frameMs, holdMs: chapterHoldMs,
+  frames, captions, names: story.series.map(({ name }) => name), frameMs: story.frameMs, holdMs: flyover ? story.frameMs : chapterHoldMs,
   chapters: story.chapters.map(({ frame }) => frame),
   stopSummaries: flyover?.stops.map(({ tiles }) => tiles.map(({ label, value }) => `${label} ${value}`).join(", ")),
 };
@@ -54,10 +54,10 @@ const districts = story.series.flatMap(({ slug, name }) => slug ? [{ slug, name 
   {flyover && <>
     <FlyoverMap stops={flyover.stops} context={context} />
     <FlyoverCards stops={flyover.stops} sources={context.sources} />
-    <div class="route chapters" role="group" aria-label="Flyover route" data-flyover-route hidden style={`--hold: ${chapterHoldMs}ms`}>
+    <div class="route chapters" role="group" aria-label="Flyover route" data-flyover-route hidden style={`--hold: ${story.frameMs}ms; --cols: ${Math.ceil(story.chapters.length / 2)}`}>
       {story.chapters.map(({ frame, label }, i) => (
-        <button type="button" data-story-week={frame} aria-pressed={frame === 0 ? "true" : "false"}>
-          <span class="stn" aria-hidden="true">{i === 0 || i === story.chapters.length - 1 ? "◎" : i}</span>{label}
+        <button type="button" aria-label={label} data-story-week={frame} aria-pressed={frame === 0 ? "true" : "false"}>
+          <span class="stn" aria-hidden="true">{i === 0 || i === story.chapters.length - 1 ? "◎" : i}</span><span class="stop-label">{label}</span>
         </button>
       ))}
     </div>
@@ -166,13 +166,6 @@ const districts = story.series.flatMap(({ slug, name }) => slug ? [{ slug, name 
       if (caption.textContent !== captions[next.c]) caption.textContent = captions[next.c];
     }
     stopCards.forEach((card, i) => { card.hidden = i !== frame; });
-    if (route) {
-      const button = chapters[frame].getBoundingClientRect();
-      const strip = route.getBoundingClientRect();
-      if (button.left < strip.left || button.right > strip.right) {
-        route.scrollLeft += button.left - strip.left - (route.clientWidth - button.width) / 2;
-      }
-    }
     slider.valueAsNumber = frame;
     slider.setAttribute("aria-valuetext", next.label);
     chapters.forEach((c) => c.setAttribute("aria-pressed", String(Number(c.dataset.storyWeek) === frame)));
@@ -243,6 +236,9 @@ const districts = story.series.flatMap(({ slug, name }) => slug ? [{ slug, name 
   });
   slider.addEventListener("input", () => seek(slider.valueAsNumber));
   chapters.forEach((c) => c.addEventListener("click", () => seek(Number(c.dataset.storyWeek))));
+  player.addEventListener("storypan", () => {
+    if (timer !== undefined) pause();
+  });
   player.addEventListener("storyseek", (e) => seek((e as CustomEvent<number>).detail));
   if (route) {
     stopCards.forEach((card, i) => { card.hidden = i !== 0; });
@@ -313,21 +309,34 @@ const districts = story.series.flatMap(({ slug, name }) => slug ? [{ slug, name 
   .play .i-pause, .play.playing .i-play { display: none; }
   .play.playing .i-pause { display: inline; }
   .chapters { display: flex; flex-wrap: wrap; gap: .4rem; }
-  /* The flyover route reads like a transit line: numbered stations on a rule, visited ones filled,
-     and the current one shows how long it holds while playing. */
   .route {
-    grid-area: timeline; min-width: 0; padding: .5rem .75rem; overflow-x: auto; flex-wrap: nowrap; gap: 0;
-    border-top: 1px solid var(--rule); scrollbar-width: thin;
-    mask-image: linear-gradient(90deg, transparent, #000 .75rem, #000 calc(100% - 1.5rem), transparent);
+    grid-area: timeline; min-width: 0; padding: .5rem .75rem;
+    border-top: 1px solid var(--rule); justify-content: center;
   }
   .route[hidden] { display: none; }
   .route button {
-    position: relative; flex: 0 0 auto; gap: .4rem; overflow: hidden;
+    position: relative; max-width: 100%; gap: .4rem; overflow: hidden;
     border-color: transparent; background: none; padding-inline: .45rem .7rem;
   }
-  .route button + button { margin-left: 1.1rem; }
-  .route button + button::before {
-    content: ""; position: absolute; right: 100%; top: 50%; width: 1.1rem; border-top: 2px dotted var(--ink-3);
+  .route:where(:has(button:nth-child(9))) button {
+    flex: 0 0 calc((100% + .4rem) / var(--cols) - .4rem);
+    padding: .25rem; line-height: 1.15; font-size: .82rem; text-align: left;
+  }
+  @media (min-width: 1000px) and (max-width: 1150px) {
+    .route:has(button:nth-child(9)) button { flex-direction: column; text-align: center; }
+  }
+  @media (max-width: 999px) {
+    .chapters.route { gap: .2rem; padding-inline: .25rem; }
+    .chapters.route button {
+      flex: 0 0 calc((100% + .2rem) / var(--cols) - .2rem);
+      padding: 0; justify-content: center;
+    }
+    .route .stop-label { display: none; }
+    .chapters.route .stn { width: 1.3rem; height: 1.3rem; }
+    .route:not(:has(button:nth-child(9))) button {
+      flex-direction: column; font-size: .8rem; gap: .2rem; padding-block: .3rem;
+    }
+    .route:not(:has(button:nth-child(9))) .stop-label { display: block; overflow-wrap: anywhere; }
   }
   .route .stn {
     display: inline-grid; place-items: center; flex: none; width: 1.45rem; height: 1.45rem; border-radius: 50%;
@@ -340,7 +349,7 @@ const districts = story.series.flatMap(({ slug, name }) => slug ? [{ slug, name 
     background: var(--accent); transform-origin: left;
   }
   @media (prefers-reduced-motion: no-preference) {
-    .is-playing .route button[aria-pressed="true"]::after { animation: hold var(--hold, 2.6s) linear both; }
+    .is-playing .route button[aria-pressed="true"]::after { animation: hold var(--hold) linear both; }
     @keyframes hold { from { transform: scaleX(0); } }
   }
   .story-stage.kind-flyover {
@@ -379,7 +388,7 @@ const districts = story.series.flatMap(({ slug, name }) => slug ? [{ slug, name 
       --vis-max: max(14rem, calc(100svh - 24rem));
       grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
       grid-template-rows: auto 1fr auto;
-      grid-template-areas: "map panel" "map controls" "timeline controls";
+      grid-template-areas: "map panel" "map controls" "timeline timeline";
     }
     .story-stage.layout-wide {
       grid-template-rows: auto 1fr auto;

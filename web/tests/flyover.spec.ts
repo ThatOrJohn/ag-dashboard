@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { loadDistrict, loadLatest, REGION } from "../src/lib/data";
-import { buildStories, chapterHoldMs, profileTourSlug, weeklyTourSlug } from "../src/lib/stories";
+import { buildStories, profileTourSlug, weeklyTourSlug } from "../src/lib/stories";
 import { stateFlyover } from "../src/lib/stories/flyover";
 
 const stories = buildStories();
@@ -47,20 +47,23 @@ test("the weekly flyover holds and zooms between chapters and returns to the ove
   const map = page.getByRole("img", { name: `Map of ${weekly.area.name}` });
   const route = page.getByRole("group", { name: "Flyover route" });
   const buttons = route.getByRole("button");
+  expect(weekly.story!.frameMs).toBeGreaterThanOrEqual(4000);
+  expect(await route.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await buttons.evaluateAll(items => new Set(items.map(b => b.getBoundingClientRect().top)).size)).toBeLessThanOrEqual(2);
   const whole = await map.getAttribute("viewBox");
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(buttons.first()).toHaveAttribute("aria-pressed", "true");
-  await page.clock.runFor(chapterHoldMs + 700);
+  await page.clock.runFor(weekly.story!.frameMs + 700);
   await expect(buttons.nth(1)).toHaveAttribute("aria-pressed", "true");
   await expect(map).not.toHaveAttribute("viewBox", whole!);
   await expect(map.locator("path.selected").first()).toBeAttached();
   await map.click({ position: { x: 5, y: 5 } });
   await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
-  await page.clock.runFor(chapterHoldMs + 1800);
+  await page.clock.runFor(weekly.story!.frameMs + 1800);
   await expect(buttons.nth(1)).toHaveAttribute("aria-pressed", "true");
   await map.click({ position: { x: 5, y: 5 } });
   await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
-  await page.clock.runFor(chapterHoldMs);
+  await page.clock.runFor(weekly.story!.frameMs);
   await expect(buttons.nth(2)).toHaveAttribute("aria-pressed", "true");
   await buttons.last().click();
   await page.clock.runFor(1800);   // the longest flight is 1.7 s
@@ -94,9 +97,40 @@ test("the hint fades during playback and returns on pause", async ({ page }) => 
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(hint).toHaveCSS("opacity", "1");
   await expect(hint).toHaveCSS("opacity", "0");
+  await expect(page.locator('[data-story-week="1"]')).toHaveAttribute("aria-pressed", "true", { timeout: 3000 });
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await expect(hint).toHaveCSS("opacity", "1");
   await expect(hint).toContainText("to resume");
+});
+
+test("dragging a zoomed map pauses and pans without activating a stop", async ({ page, isMobile }) => {
+  test.skip(!weekly.story, "The snapshot has too few weekly figures");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(`stories/${weekly.path}/`);
+  const map = page.locator("[data-flyover-map]");
+  await page.locator('[data-story-week="1"]').click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await map.scrollIntoViewIfNeeded();
+  const before = await map.getAttribute("viewBox");
+  const box = (await map.boundingBox())!;
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  if (isMobile) {
+    const client = await page.context().newCDPSession(page);
+    const pair = (dx: number) => [{ x: x + dx, y: y - 25 }, { x: x + dx, y: y + 25 }];
+    await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pair(0) });
+    await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pair(60) });
+    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } else {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 60, y, { steps: 5 });
+    await page.mouse.up();
+  }
+  await expect(map).not.toHaveAttribute("viewBox", before!);
+  await expect(page.locator('[data-story-week="1"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  await map.click({ position: { x: 5, y: 5 } });
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
 });
 
 test("reduced motion cuts directly to the target viewBox", async ({ page }) => {
