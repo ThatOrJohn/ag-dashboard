@@ -71,11 +71,13 @@ test("the weekly flyover holds and zooms between chapters and returns to the ove
   await expect(page.getByRole("button", { name: "Replay", exact: true })).toBeVisible();
 });
 
-test("map hints follow playback and numbered stops open their cards", async ({ page }) => {
+test("map hints follow playback and numbered stops open their cards", async ({ page, isMobile }) => {
   test.skip(!weekly.story, "The snapshot has too few weekly figures");
   await page.goto(`stories/${weekly.path}/`);
   const hint = page.locator("[data-map-hint]");
   await expect(hint).toBeVisible();
+  const gesture = hint.locator(".pan-hint");
+  await expect(gesture).toBeHidden();
   await expect(hint).toContainText("to play");
   await page.locator("[data-flyover-map]").click({ position: { x: 5, y: 5 } });
   await expect(hint).toContainText("to pause, or a number to jump to that stop");
@@ -88,6 +90,10 @@ test("map hints follow playback and numbered stops open their cards", async ({ p
   await expect(page.locator("[data-flyover-card]").nth(2)).toBeVisible();
   await expect(page.locator('[data-story-week="2"]')).toHaveAttribute("aria-pressed", "true");
   await expect(hint).toContainText("to resume");
+  await expect(gesture).toBeVisible();
+  await expect(gesture).toHaveText(isMobile ? "Drag with two fingers to move the map." : "Drag to move the map.", { useInnerText: true });
+  await page.locator('[data-story-week="0"]').click();
+  await expect(gesture).toBeHidden();
 });
 
 test("the hint fades during playback and returns on pause", async ({ page }) => {
@@ -98,6 +104,8 @@ test("the hint fades during playback and returns on pause", async ({ page }) => 
   await expect(hint).toHaveCSS("opacity", "1");
   await expect(hint).toHaveCSS("opacity", "0");
   await expect(page.locator('[data-story-week="1"]')).toHaveAttribute("aria-pressed", "true", { timeout: 3000 });
+  await expect(hint.locator(".pan-hint")).toBeVisible();
+  await expect(hint).toHaveCSS("opacity", "1");
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await expect(hint).toHaveCSS("opacity", "1");
   await expect(hint).toContainText("to resume");

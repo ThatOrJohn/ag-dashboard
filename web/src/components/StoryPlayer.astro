@@ -184,7 +184,7 @@ const districts = story.series.flatMap(({ slug, name }) => slug ? [{ slug, name 
     play.classList.toggle("playing", on);
     if (mapHint) {
       const action = on ? "pause" : frame === lastFrame ? "replay" : frame ? "resume" : "play";
-      mapHint.textContent = `Click or tap the map to ${action}, or a number to jump to that stop.`;
+      mapHint.querySelector("[data-playback-hint]")!.textContent = `Click or tap the map to ${action}, or a number to jump to that stop.`;
     }
   }
 
