@@ -1,0 +1,28 @@
+{
+ "week": "2026-12-14",
+ "zones": [
+  {
+   "name": "Lower Rio Grande Valley",
+   "traps": 20000,
+   "captures": 4,
+   "captures_ytd": 59,
+   "acres_treated": 0.0
+  },
+  {
+   "name": "East Texas Maintenance Area",
+   "traps": 1641,
+   "captures": 0,
+   "captures_ytd": 0,
+   "acres_treated": 0.0
+  },
+  {
+   "name": "West Texas Maintenance Area",
+   "traps": 175,
+   "captures": 0,
+   "captures_ytd": 0,
+   "acres_treated": 0.0
+  }
+ ],
+ "url": "https://tbwef.org/wp-content/uploads/2026/04/Weekly-Report-12-14-2026.pdf",
+ "fetched_at": "2026-12-26T02:57:44+00:00"
+}
