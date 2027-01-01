@@ -506,7 +506,7 @@ test("district weather strip shows past days and a labeled forecast, with a tabl
   await expect(page).toHaveURL(/#wx-h$/);
   const fig = page.locator("figure.wx");
   const plot = fig.getByRole("img");
-  await expect(plot).toHaveAttribute("aria-label", /Daily high and low temperature and rain in Blacklands\. The \d+ days through [A-Z][a-z.]+ \d+: highs/);
+  await expect(plot).toHaveAttribute("aria-label", /Daily high and low temperature and rain in Blacklands\. The \d+ days through [A-Z][a-z.]+ \d+(?:, \d{4})?: highs/);
   const key = fig.getByRole("list", { name: "Chart key" });
   await expect(key.getByText(/^Forecast · [A-Z]/)).toBeVisible();
   await expect(key.getByText(/^Not yet reported · [A-Z]/)).toBeVisible();
