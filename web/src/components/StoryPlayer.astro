@@ -42,26 +42,7 @@ const source = story.source && context.sources[story.source];
 const districts = story.series.flatMap(({ slug, name }) => slug ? [{ slug, name }] : []);
 ---
 <div class={`story-stage ${layout} kind-${story.visual.kind}${story.timeline || story.visual.kind === "drought" ? " has-timeline" : ""}`} id="story-player" data-story={JSON.stringify(config)}>
-  {story.visual.kind === "drought" && <DroughtFlipbook story={story} context={context} />}
-  {story.visual.kind === "rain" && <RainGauges story={story} />}
-  {story.visual.kind === "harvest" && <HarvestRace story={story} />}
-  {story.visual.kind === "reservoir" && <Reservoir story={story} />}
-  {story.visual.kind === "wells" && <Wells story={story} />}
-  {story.visual.kind === "river" && <RiverFlow story={story} />}
-  {story.visual.kind === "cattle" && <CattleMarket story={story} />}
-  {story.visual.kind === "census" && <CensusDots story={story} context={context} />}
-  {story.timeline && <StoryTimeline story={story} timeline={story.timeline} />}
-  {flyover && <>
-    <FlyoverMap stops={flyover.stops} context={context} />
-    <FlyoverCards stops={flyover.stops} sources={context.sources} />
-    <div class="route chapters" role="group" aria-label="Flyover route" data-flyover-route hidden style={`--hold: ${story.frameMs}ms; --cols: ${Math.ceil(story.chapters.length / 2)}`}>
-      {story.chapters.map(({ frame, label }, i) => (
-        <button type="button" aria-label={label} data-story-week={frame} aria-pressed={frame === 0 ? "true" : "false"}>
-          <span class="stn" aria-hidden="true">{i === 0 || i === story.chapters.length - 1 ? "◎" : i}</span><span class="stop-label">{label}</span>
-        </button>
-      ))}
-    </div>
-  </>}
+  {/* The caption comes first, as it does on phones, so a slow connection never paints the visual and then moves it. */}
   {!flyover && <section class="story-panel" aria-labelledby="story-metric">
     <time class="story-date" data-story-date datetime={first.date} hidden={!first.date}>{first.date && first.label}</time>
     <span class="story-date" data-story-label hidden={!!first.date}>{!first.date && first.label}</span>
@@ -73,8 +54,29 @@ const districts = story.series.flatMap(({ slug, name }) => slug ? [{ slug, name 
       </div>
     ) : <p class="story-caption" data-story-caption>{first.caption}</p>}
   </section>}
+  {story.visual.kind === "drought" && <DroughtFlipbook story={story} context={context} />}
+  {story.visual.kind === "rain" && <RainGauges story={story} />}
+  {story.visual.kind === "harvest" && <HarvestRace story={story} />}
+  {story.visual.kind === "reservoir" && <Reservoir story={story} />}
+  {story.visual.kind === "wells" && <Wells story={story} />}
+  {story.visual.kind === "river" && <RiverFlow story={story} />}
+  {story.visual.kind === "cattle" && <CattleMarket story={story} />}
+  {story.visual.kind === "census" && <CensusDots story={story} context={context} />}
+  {story.timeline && <StoryTimeline story={story} timeline={story.timeline} />}
+  {flyover && <>
+    {/* Cards come first, as they do on phones, so a slow connection never paints the map and then pushes it down. */}
+    <FlyoverCards stops={flyover.stops} sources={context.sources} />
+    <FlyoverMap stops={flyover.stops} context={context} />
+    <div class="route chapters" role="group" aria-label="Flyover route" data-flyover-route style={`--hold: ${story.frameMs}ms; --cols: ${Math.ceil(story.chapters.length / 2)}`}>
+      {story.chapters.map(({ frame, label }, i) => (
+        <button type="button" aria-label={i === 0 || i === story.chapters.length - 1 ? label : `${i} ${label}`} data-story-week={frame} aria-pressed={frame === 0 ? "true" : "false"}>
+          <span class="stn" aria-hidden="true">{i === 0 || i === story.chapters.length - 1 ? "◎" : i}</span><span class="stop-label">{label}</span>
+        </button>
+      ))}
+    </div>
+  </>}
   <p class="sr-only" role="status" data-story-announcement></p>
-  <div class="story-controls" data-story-controls hidden>
+  <div class="story-controls" data-story-controls>
     <div class="timeline">
       <button class="play" type="button" data-story-play>
         <svg class="i-play" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9-5.5z" fill="currentColor" /></svg>
@@ -136,7 +138,6 @@ const districts = story.series.flatMap(({ slug, name }) => slug ? [{ slug, name 
   const player = document.getElementById("story-player")!;
   const { frames, captions, names, frameMs, holdMs, chapters: chapterFrames, stopSummaries }: Config = JSON.parse(player.dataset.story!);
   const q = <T extends HTMLElement>(s: string) => player.querySelector<T>(s)!;
-  const controls = q("[data-story-controls]");
   const play = q<HTMLButtonElement>("[data-story-play]");
   const playText = q("[data-story-play-text]");
   const slider = q<HTMLInputElement>("[data-story-slider]");
@@ -245,9 +246,7 @@ const districts = story.series.flatMap(({ slug, name }) => slug ? [{ slug, name 
     setPlaying(false);
     if (mapHint) mapHint.hidden = false;
     player.dataset.ready = "";
-    route.hidden = false;
   }
-  controls.hidden = false;
 </script>
 
 <style>
@@ -274,7 +273,7 @@ const districts = story.series.flatMap(({ slug, name }) => slug ? [{ slug, name 
   .story-date[hidden] { display: none; }
   .story-panel h2 { margin: .25rem 0 .6rem; font-size: clamp(1.15rem, 2.2vw, 1.5rem); }
   .story-caption { min-height: 3lh; margin: 0; color: var(--ink-2); max-width: 42rem; }
-  .story-controls:not([hidden]) {
+  .story-controls {
     grid-area: controls;
     display: grid;
     gap: .75rem;
@@ -313,7 +312,6 @@ const districts = story.series.flatMap(({ slug, name }) => slug ? [{ slug, name 
     grid-area: timeline; min-width: 0; padding: .5rem .75rem;
     border-top: 1px solid var(--rule); justify-content: center;
   }
-  .route[hidden] { display: none; }
   .route button {
     position: relative; max-width: 100%; gap: .4rem; overflow: hidden;
     border-color: transparent; background: none; padding-inline: .45rem .7rem;
@@ -357,6 +355,11 @@ const districts = story.series.flatMap(({ slug, name }) => slug ? [{ slug, name 
     grid-template-rows: auto;
     grid-template-areas: "map" "timeline" "panel" "controls";
   }
+  /* CSS, not the script, decides what shows without JavaScript, so the page never paints one layout and then
+     jumps to the other when the script runs. */
+  @media (scripting: none) {
+    .story-stage :is(.story-controls, .route) { display: none; }
+  }
   .story-takeaway { max-width: 48rem; }
   .story-table { margin: 1.25rem 0; border-block: 1px solid var(--rule); }
   .story-table summary { padding: .7rem 0; cursor: pointer; min-height: 44px; display: flex; align-items: center; }
@@ -369,7 +372,7 @@ const districts = story.series.flatMap(({ slug, name }) => slug ? [{ slug, name 
   .caption-space { visibility: hidden; }
   .kind-cattle .story-panel { padding: .65rem 1rem .35rem; }
   .kind-cattle .story-panel h2 { margin: .15rem 0 .3rem; }
-  .kind-cattle .story-controls:not([hidden]) { gap: .4rem; padding: .35rem 1rem .6rem; }
+  .kind-cattle .story-controls { gap: .4rem; padding: .35rem 1rem .6rem; }
   @media (max-width: 999px) {
     .story-stage.kind-cattle { grid-template-areas: "panel" "visual" "controls" "timeline"; }
   }
@@ -394,22 +397,21 @@ const districts = story.series.flatMap(({ slug, name }) => slug ? [{ slug, name 
       grid-template-rows: auto 1fr auto;
       grid-template-areas: "visual panel" "visual controls" "timeline controls";
     }
-    .story-stage.layout-wide > :first-child { align-self: center; }
     .story-panel { padding: 1rem 1.5rem .4rem; border-left: 1px solid var(--rule); }
     .story-date { font-size: 1.1rem; }
     .story-panel h2 { font-size: 1.3rem; margin-bottom: .4rem; }
     .story-stage.layout-map .story-panel { border-left: 0; }
     .story-caption { min-height: 4lh; font-size: .95rem; }
     .story-stage.layout-map .story-caption { min-height: 3lh; }
-    .story-controls:not([hidden]) {
+    .story-controls {
       align-content: end;
       gap: .6rem;
       padding: .75rem 1.5rem 1rem;
       border-left: 1px solid var(--rule);
     }
-    .story-stage.layout-wide .story-controls:not([hidden]) { border-top: 0; }
-    .story-stage.kind-cattle .story-controls:not([hidden]) { align-content: start; }
-    .story-stage.layout-map .story-controls:not([hidden]) { border-left: 0; }
+    .story-stage.layout-wide .story-controls { border-top: 0; }
+    .story-stage.kind-cattle .story-controls { align-content: start; }
+    .story-stage.layout-map .story-controls { border-left: 0; }
     .timeline { gap: .75rem; }
     .chapters { gap: .35rem; }
     .story-controls button { padding: .4rem .65rem; font-size: .85rem; }
