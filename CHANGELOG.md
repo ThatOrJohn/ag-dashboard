@@ -3,6 +3,9 @@
 User-visible changes, newest first.
 
 ## Unreleased
+- Story pages no longer jump while they load. The visual, caption and controls take their final places from the
+  start, and text keeps its line breaks when the site's fonts arrive.
+- Flyover route buttons include their stop number in the name that screen readers and voice control use.
 - The site now has a sitemap (`sitemap-index.xml`) and a `robots.txt` that points to it, so search engines can
   find every district, county and story page.
 - Burn bans are back. Texas A&M Forest Service renamed a style in its burn-ban map file on Dec. 8, which hid

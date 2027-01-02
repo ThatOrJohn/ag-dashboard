@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { loadDistrict, loadLatest, REGION } from "../src/lib/data";
-import { buildStories, profileTourSlug, weeklyTourSlug } from "../src/lib/stories";
+import { buildStories, droughtStorySlug, profileTourSlug, weeklyTourSlug } from "../src/lib/stories";
 import { stateFlyover } from "../src/lib/stories/flyover";
 
 const stories = buildStories();
@@ -173,4 +173,25 @@ test("the district picker and dashboard link to profiles that read without JavaS
   } finally {
     await context.close();
   }
+});
+
+for (const slug of [weeklyTourSlug, droughtStorySlug]) test(`${slug} holds its layout while it loads on a slow connection`, async ({ page, context }) => {
+  const built = stories.find(({ area, slug: s }) => area.level === "state" && area.id === REGION && s === slug)!;
+  test.skip(!built.story, "This build's data has no such story");
+  const session = await context.newCDPSession(page);
+  await session.send("Network.enable");
+  await session.send("Network.emulateNetworkConditions", {
+    offline: false, latency: 150, downloadThroughput: 200_000, uploadThroughput: 90_000,
+  });
+  await page.addInitScript(() => {
+    const shifts: number[] = [];
+    Object.assign(window, { shifts });
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) shifts.push((entry as PerformanceEntry & { value: number }).value);
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  await page.goto(`stories/${built.path}/`, { waitUntil: "networkidle" });
+  await expect(page.locator("[data-story-controls]")).toBeVisible();
+  const total = await page.evaluate(() => (window as unknown as { shifts: number[] }).shifts.reduce((a, b) => a + b, 0));
+  expect(total).toBeLessThan(0.1);
 });

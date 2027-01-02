@@ -5,9 +5,28 @@
 @import "@fontsource-variable/fraunces";
 @import "@fontsource-variable/jetbrains-mono";
 
+/* System fonts scaled to the web fonts' average width and height, so text keeps its line breaks when the web
+   font arrives. size-adjust is web font width / system font width, measured on this site's own text. */
+@font-face {
+  font-family: "Inter Tight Fallback"; font-weight: 100 500; src: local("Arial"), local("Roboto");
+  size-adjust: 94.9%; ascent-override: 102.2%; descent-override: 25.3%; line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Tight Fallback"; font-weight: 600 900; src: local("Arial Bold"), local("Roboto Bold");
+  size-adjust: 93.3%; ascent-override: 104.0%; descent-override: 25.7%; line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Fraunces Fallback"; font-weight: 100 500; src: local("Georgia");
+  size-adjust: 106.4%; ascent-override: 92.1%; descent-override: 24.4%; line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Fraunces Fallback"; font-weight: 600 900; src: local("Georgia Bold");
+  size-adjust: 96.4%; ascent-override: 101.7%; descent-override: 27.0%; line-gap-override: 0%;
+}
+
 :root {
-  --font-sans: "Inter Tight Variable", system-ui, sans-serif;
-  --font-serif: "Fraunces Variable", Georgia, serif;
+  --font-sans: "Inter Tight Variable", "Inter Tight Fallback", system-ui, sans-serif;
+  --font-serif: "Fraunces Variable", "Fraunces Fallback", Georgia, serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
   --measure: 1240px;
   --inset: max(16px, calc(5vw - 10px), calc((100% - var(--measure)) / 2));
